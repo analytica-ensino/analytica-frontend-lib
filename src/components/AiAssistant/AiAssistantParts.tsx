@@ -212,8 +212,10 @@ export const AiAssistantUsageCard = ({
           Uso mensal
         </Text>
         <Text size="xs" className="text-text-600">
-          <span className={TONE_TEXT[tone]}>{usage.questionsUsed}</span> de{' '}
-          {usage.questionsLimit}
+          <Text as="span" size="xs" color={TONE_TEXT[tone]}>
+            {usage.questionsUsed}
+          </Text>{' '}
+          de {usage.questionsLimit}
         </Text>
       </div>
       <ProgressBar
