@@ -72,6 +72,10 @@ export interface UseModulesReturn {
   // only). Off by default.
   hasActionPlans: boolean;
 
+  // Papolê video library (AE-3371): animations for Early Childhood, in the
+  // Papolê area only (the backend answers it off elsewhere). Off by default.
+  hasPapoleVideos: boolean;
+
   // AI assistant for teachers and managers (per institution and profile, web
   // only). Off by default. The server checks the flag and the limits on every
   // assistant route; these are for the screens.
@@ -218,6 +222,10 @@ export const useModules = (): UseModulesReturn => {
     // Action plans (opt-in per institution, defaults off). Only a real `true`
     // switches it on.
     hasActionPlans: modules.actionPlans === true,
+
+    // Papolê videos (opt-in per institution, Papolê only, defaults off). Only
+    // a real `true` switches it on.
+    hasPapoleVideos: modules.papoleVideos === true,
 
     // AI assistant (opt-in per institution and profile, defaults off). Only a
     // real `true` switches it on. A limit that is not a positive integer reads
