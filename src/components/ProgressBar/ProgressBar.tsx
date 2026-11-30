@@ -10,7 +10,7 @@ type ProgressBarSize = 'small' | 'medium';
 /**
  * Progress bar color variants
  */
-type ProgressBarVariant = 'blue' | 'green';
+type ProgressBarVariant = 'blue' | 'green' | 'orange' | 'red';
 
 /**
  * Progress bar layout variants
@@ -48,6 +48,14 @@ const VARIANT_CLASSES = {
   green: {
     background: 'bg-background-300', // Background track color (#D5D4D4)
     fill: 'bg-success-200', // Green for performance (#84D3A2)
+  },
+  orange: {
+    background: 'bg-background-300',
+    fill: 'bg-warning-500', // Usage halfway through its limit
+  },
+  red: {
+    background: 'bg-background-300',
+    fill: 'bg-error-500', // Usage at its limit
   },
 } as const;
 
