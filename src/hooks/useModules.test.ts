@@ -1229,4 +1229,53 @@ describe('useModules', () => {
       expect(result.current.aiAssistantMonthlyTokens).toBeNull();
     });
   });
+
+  describe('papoleVideos', () => {
+    it('is false by default (opt-in per institution)', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: defaultModules,
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasPapoleVideos).toBe(false);
+    });
+
+    it('is true when the backend answers it on (a Papolê institution that turned it on)', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: { ...defaultModules, papoleVideos: true },
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasPapoleVideos).toBe(true);
+    });
+
+    it('is false when the key is missing', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: legacyModules, // old persisted state, without the key
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasPapoleVideos).toBe(false);
+    });
+
+    it('is false for anything but a real `true`', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: {
+          ...defaultModules,
+          papoleVideos: 'true' as unknown as boolean,
+        },
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasPapoleVideos).toBe(false);
+    });
+  });
 });
