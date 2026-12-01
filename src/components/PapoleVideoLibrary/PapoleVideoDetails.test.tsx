@@ -131,7 +131,7 @@ describe('PapoleVideoDetails', () => {
     jest.spyOn(console, 'error').mockImplementation(() => {});
     const broken = {
       ...buildVideoDetail().teacherGuide,
-      experience_fields: 'Espaços, tempos, quantidades',
+      bncc_skills: 'EI03ET01',
     } as unknown as TeacherGuideData;
     renderDetails(
       jest.fn().mockResolvedValue({
