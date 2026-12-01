@@ -10,4 +10,5 @@ export { MathIconReadingFluency } from './MathIconReadingFluency';
 export { MathCoverIconReadingFluency } from './MathCoverIconReadingFluency';
 export { NextIconReadingFluency } from './NextIconReadingFluency';
 export { TicoVoiceIconReadingFluency } from './TicoVoiceIconReadingFluency';
+export { VideosIconReadingFluency } from './VideosIconReadingFluency';
 export type { ReadingFluencyIconProps } from './types';
