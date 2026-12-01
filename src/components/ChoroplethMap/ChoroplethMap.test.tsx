@@ -143,7 +143,7 @@ Object.defineProperty(globalThis, 'google', {
 const originalIgnore = getConfig().defaultIgnore;
 beforeAll(() => {
   configure({
-    defaultIgnore: `${originalIgnore}, table.sr-only, table.sr-only *`,
+    defaultIgnore: `${originalIgnore}, .sr-only table, .sr-only table *`,
   });
 });
 afterAll(() => {

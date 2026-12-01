@@ -17,7 +17,9 @@ describe('ChartDataTable', () => {
 
     const table = screen.getByRole('table', { name: 'Acessos por dia' });
     expect(table).toHaveAttribute('id', 'chart-table');
-    expect(table).toHaveClass('sr-only');
+    // Hidden by its wrapper: a table ignores the 1px height of sr-only
+    expect(table).not.toHaveClass('sr-only');
+    expect(table.parentElement).toHaveClass('sr-only');
 
     expect(
       within(table).getByRole('columnheader', { name: 'Dia' })

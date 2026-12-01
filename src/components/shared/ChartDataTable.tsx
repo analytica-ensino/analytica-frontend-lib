@@ -52,33 +52,39 @@ export const ChartDataTable = ({
   columns,
   rows,
 }: ChartDataTableProps) => (
-  <table className="sr-only" id={id}>
-    <caption>{caption}</caption>
-    <thead>
-      <tr>
-        {columns.map((column) => (
-          <th key={column} scope="col">
-            {column}
-          </th>
-        ))}
-      </tr>
-    </thead>
-    <tbody>
-      {rows.map((row, rowIndex) => (
-        <tr key={`${String(row[0])}-${rowIndex}`}>
-          {row.map((cell, cellIndex) =>
-            cellIndex === 0 ? (
-              <th key="row-header" scope="row">
-                {formatCell(cell)}
-              </th>
-            ) : (
-              <td key={columns[cellIndex] ?? cellIndex}>{formatCell(cell)}</td>
-            )
-          )}
+  // sr-only on a div: a table ignores `height: 1px`, and an absolute one taller
+  // than the page stretched the scroll area (399 municipalities, ~9.600px).
+  <div className="sr-only">
+    <table id={id}>
+      <caption>{caption}</caption>
+      <thead>
+        <tr>
+          {columns.map((column) => (
+            <th key={column} scope="col">
+              {column}
+            </th>
+          ))}
         </tr>
-      ))}
-    </tbody>
-  </table>
+      </thead>
+      <tbody>
+        {rows.map((row, rowIndex) => (
+          <tr key={`${String(row[0])}-${rowIndex}`}>
+            {row.map((cell, cellIndex) =>
+              cellIndex === 0 ? (
+                <th key="row-header" scope="row">
+                  {formatCell(cell)}
+                </th>
+              ) : (
+                <td key={columns[cellIndex] ?? cellIndex}>
+                  {formatCell(cell)}
+                </td>
+              )
+            )}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
 );
 
 export default ChartDataTable;
