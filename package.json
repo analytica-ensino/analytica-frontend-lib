@@ -434,6 +434,13 @@
       "require": "./dist/VideoPlayer/index.js",
       "default": "./dist/VideoPlayer/index.mjs"
     },
+    "./teacher-guide": {
+      "types": "./dist/TeacherGuide/index.d.ts",
+      "module": "./dist/TeacherGuide/index.mjs",
+      "import": "./dist/TeacherGuide/index.mjs",
+      "require": "./dist/TeacherGuide/index.js",
+      "default": "./dist/TeacherGuide/index.mjs"
+    },
     "./whiteboard": {
       "types": "./dist/Whiteboard/index.d.ts",
       "module": "./dist/Whiteboard/index.mjs",
