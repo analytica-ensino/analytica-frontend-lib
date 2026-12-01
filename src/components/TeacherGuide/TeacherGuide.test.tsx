@@ -2,7 +2,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { TeacherGuide } from './TeacherGuide';
 import { TEACHER_GUIDE_EI01 } from './teacherGuide.mock';
 import { BnccSkillRole, ExperienceFieldCode, TeacherGuideTab } from './types';
-import { formatSeconds } from './utils';
+import {
+  formatSeconds,
+  getLearningRightLabel,
+  parseTimeToSeconds,
+} from './utils';
 
 const getTab = (name: string) => screen.getByRole('tab', { name });
 
@@ -126,11 +130,12 @@ describe('TeacherGuide', () => {
   });
 
   it('não quebra nem deixa título vazio com opcionais ausentes', () => {
+    // Como a maioria dos guias aprovados: sem competência geral nem TCT.
     const guide = {
       ...TEACHER_GUIDE_EI01,
-      experience_fields: [],
+      general_competency: undefined,
+      tct: undefined,
       learning_rights: [],
-      tct: [],
       before: [],
       after: ['Só um item.'],
       materials: [],
@@ -148,7 +153,9 @@ describe('TeacherGuide', () => {
     expect(
       screen.queryByText('Computação na Educação Infantil')
     ).not.toBeInTheDocument();
-    expect(screen.queryByText(/Campo de experiência/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('Competência geral da BNCC')
+    ).not.toBeInTheDocument();
 
     fireEvent.click(getTab('Como usar em sala'));
     expect(screen.queryByText('Antes do vídeo')).not.toBeInTheDocument();
@@ -200,5 +207,26 @@ describe('formatSeconds', () => {
     expect(formatSeconds(0)).toBe('0:00');
     expect(formatSeconds(605)).toBe('10:05');
     expect(formatSeconds(-3)).toBe('0:00');
+  });
+});
+
+describe('parseTimeToSeconds', () => {
+  it('converte "m:ss" e mantém segundos', () => {
+    expect(parseTimeToSeconds('1:24')).toBe(84);
+    expect(parseTimeToSeconds('0:00')).toBe(0);
+    expect(parseTimeToSeconds('10:05')).toBe(605);
+    expect(parseTimeToSeconds(84)).toBe(84);
+  });
+
+  it('volta ao mesmo texto ao formatar', () => {
+    expect(formatSeconds(parseTimeToSeconds('1:24'))).toBe('1:24');
+  });
+});
+
+describe('getLearningRightLabel', () => {
+  it('traduz os valores conhecidos e mantém texto livre', () => {
+    expect(getLearningRightLabel('play')).toBe('Brincar');
+    expect(getLearningRightLabel('know_oneself')).toBe('Conhecer-se');
+    expect(getLearningRightLabel('Conviver')).toBe('Conviver');
   });
 });

@@ -826,7 +826,6 @@ export {
   TeacherGuide,
   TeacherGuideTab,
   ExperienceFieldCode,
-  ExperienceFieldRole,
   BnccSkillRole,
   LearningRight,
 } from './components/TeacherGuide';
@@ -834,7 +833,6 @@ export type {
   TeacherGuideProps,
   TeacherGuideData,
   TeacherGuideScene,
-  TeacherGuideExperienceField,
   TeacherGuideBnccSkill,
   TeacherGuideLearningRight,
   TeacherGuideSituation,

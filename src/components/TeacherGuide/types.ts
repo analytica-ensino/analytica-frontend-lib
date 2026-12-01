@@ -17,12 +17,6 @@ export enum ExperienceFieldCode {
   CO = 'CO',
 }
 
-/** Papel de um campo de experiência no vídeo. */
-export enum ExperienceFieldRole {
-  PRIMARY = 'primary',
-  COMPLEMENTARY = 'complementary',
-}
-
 /** Papel de uma habilidade da BNCC no vídeo. */
 export enum BnccSkillRole {
   PRIMARY = 'primary',
@@ -40,17 +34,15 @@ export enum LearningRight {
   KNOW_ONESELF = 'know_oneself',
 }
 
-/** Cena do roteiro; tempos em segundos inteiros desde o início do vídeo. */
+/**
+ * Cena do roteiro. O backend guarda o tempo como `"m:ss"`; segundos
+ * inteiros também são aceitos.
+ */
 export interface TeacherGuideScene {
-  start: number;
-  end: number;
+  start: string | number;
+  end: string | number;
   description: string;
   focus: string;
-}
-
-export interface TeacherGuideExperienceField {
-  code: ExperienceFieldCode;
-  role: ExperienceFieldRole;
 }
 
 export interface TeacherGuideBnccSkill {
@@ -61,7 +53,8 @@ export interface TeacherGuideBnccSkill {
 }
 
 export interface TeacherGuideLearningRight {
-  right: LearningRight;
+  /** Texto livre; os valores de `LearningRight` ganham o nome em português. */
+  right: string;
   how: string;
 }
 
@@ -74,11 +67,12 @@ export interface TeacherGuideSituation {
 export interface TeacherGuideData {
   approach: string;
   scenes: TeacherGuideScene[];
-  experience_fields: TeacherGuideExperienceField[];
+  /** Texto livre com o campo principal, os complementares e a faixa. */
+  experience_fields: string;
   bncc_skills: TeacherGuideBnccSkill[];
-  general_competency: { number: number; how: string };
+  general_competency?: { number: number; how: string };
   learning_rights: TeacherGuideLearningRight[];
-  tct: string[];
+  tct?: string[];
   expected_learning: string[];
   before: string[];
   during: string[];

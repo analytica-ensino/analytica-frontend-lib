@@ -1,69 +1,64 @@
 import {
   BnccSkillRole,
   ExperienceFieldCode,
-  ExperienceFieldRole,
   LearningRight,
   type TeacherGuideData,
 } from './types';
 
-/** Guia do EI01, "Palma, pé, palma, pé!", usado na story e nos testes. */
+/** Guia do EI01 no formato que o backend guarda (#1055), "Palma, pé, palma, pé!", usado na story e nos testes. */
 export const TEACHER_GUIDE_EI01: TeacherGuideData = {
   approach:
     'O vídeo é uma brincadeira de corpo que vira descoberta: a turma bate palma e bate o pé com o Tico e percebe que a sequência se repete sempre na mesma ordem. Depois o mesmo padrão aparece em desenho. Na sala, a experiência continua com padrões inventados pelas crianças.',
   scenes: [
     {
-      start: 0,
-      end: 13,
+      start: '0:00',
+      end: '0:13',
       description: 'A professora abre o vídeo e chama a turma.',
       focus: 'Convite',
     },
     {
-      start: 14,
-      end: 35,
+      start: '0:14',
+      end: '0:35',
       description: 'O Tico chega e pede que a turma bata palma e bata o pé.',
       focus: 'Aquecer os dois movimentos',
     },
     {
-      start: 36,
-      end: 73,
+      start: '0:36',
+      end: '1:13',
       description:
         'O Tico faz palma, pé, palma, pé, dá o nome de padrão e pergunta o que vem depois.',
       focus: 'Sequência que se repete na mesma ordem',
     },
     {
-      start: 74,
-      end: 139,
+      start: '1:14',
+      end: '2:19',
       description: 'Música do padrão, para marcar com palmas e pés.',
       focus: 'Padrão no ritmo',
     },
     {
-      start: 140,
-      end: 171,
+      start: '2:20',
+      end: '2:51',
       description:
         'O padrão vira desenho: a bolinha é a palma e o triângulo é o pé.',
       focus: 'O mesmo padrão em outra linguagem',
     },
     {
-      start: 172,
-      end: 193,
+      start: '2:52',
+      end: '3:13',
       description:
         'Um padrão novo (palma, palma, pé) e um pedaço que sumiu para a turma completar.',
       focus: 'Padrão de três tempos',
     },
     {
-      start: 194,
-      end: 220,
+      start: '3:14',
+      end: '3:40',
       description:
         'O Tico retoma a ideia, convida a turma a inventar um padrão e se despede.',
       focus: 'Fechamento e convite',
     },
   ],
-  experience_fields: [
-    { code: ExperienceFieldCode.CO, role: ExperienceFieldRole.PRIMARY },
-    { code: ExperienceFieldCode.CG, role: ExperienceFieldRole.COMPLEMENTARY },
-    { code: ExperienceFieldCode.TS, role: ExperienceFieldRole.COMPLEMENTARY },
-    { code: ExperienceFieldCode.ET, role: ExperienceFieldRole.COMPLEMENTARY },
-  ],
+  experience_fields:
+    'Campo de experiência principal: Computação. Campos complementares: Corpo, gestos e movimentos; Traços, sons, cores e formas; Espaços, tempos, quantidades, relações e transformações. Faixa: crianças pequenas (4 anos a 5 anos e 11 meses).',
   bncc_skills: [
     {
       code: 'EI03CO01',
@@ -115,7 +110,6 @@ export const TEACHER_GUIDE_EI01: TeacherGuideData = {
       how: 'Cada criança pode propor o seu padrão para a turma seguir.',
     },
   ],
-  tct: [],
   expected_learning: [
     'Repetir o padrão palma, pé na mesma ordem.',
     'Dizer ou mostrar o que vem depois.',

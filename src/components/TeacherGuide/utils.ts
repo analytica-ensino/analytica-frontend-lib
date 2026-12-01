@@ -54,3 +54,25 @@ export const formatSeconds = (seconds: number): string => {
   const rest = total % 60;
   return `${minutes}:${String(rest).padStart(2, '0')}`;
 };
+
+/**
+ * Converte o tempo de uma cena em segundos.
+ *
+ * @param time - `"m:ss"` (como o backend guarda) ou segundos
+ * @returns Segundos, ex.: `"1:24"` → `84`
+ */
+export const parseTimeToSeconds = (time: string | number): number => {
+  if (typeof time === 'number') return time;
+  const [minutes, seconds] = time.split(':').map(Number);
+  return minutes * 60 + seconds;
+};
+
+/**
+ * Nome do direito de aprendizagem: os valores conhecidos em português, o
+ * resto como veio (o campo é texto livre no backend).
+ *
+ * @param right - Valor de `learning_rights[].right`
+ * @returns Nome exibido
+ */
+export const getLearningRightLabel = (right: string): string =>
+  LEARNING_RIGHT_LABELS[right as LearningRight] ?? right;

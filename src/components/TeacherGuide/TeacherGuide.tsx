@@ -10,17 +10,14 @@ import Table, {
 } from '../Table/Table';
 import Text from '../Text/Text';
 import { cn } from '../../utils/utils';
-import {
-  ExperienceFieldRole,
-  TeacherGuideTab,
-  type TeacherGuideData,
-} from './types';
+import { TeacherGuideTab, type TeacherGuideData } from './types';
 import {
   BNCC_ROLE_LABELS,
   EXPERIENCE_FIELD_NAMES,
-  LEARNING_RIGHT_LABELS,
   TEACHER_GUIDE_TABS,
   formatSeconds,
+  getLearningRightLabel,
+  parseTimeToSeconds,
 } from './utils';
 
 export interface TeacherGuideProps {
@@ -127,36 +124,26 @@ const CardField = ({ label, value }: { label: string; value: string }) => (
   </div>
 );
 
-const LearningTab = ({ guide }: { guide: TeacherGuideData }) => {
-  const primaryField = guide.experience_fields.find(
-    (field) => field.role === ExperienceFieldRole.PRIMARY
-  );
-  const complementaryFields = guide.experience_fields
-    .filter((field) => field.role === ExperienceFieldRole.COMPLEMENTARY)
-    .map((field) => EXPERIENCE_FIELD_NAMES[field.code]);
+const LearningTab = ({ guide }: { guide: TeacherGuideData }) => (
+  <>
+    <Section title="Objetivos de aprendizagem e desenvolvimento da BNCC">
+      <Text size="sm" className={BODY_CLASSES}>
+        {guide.experience_fields}
+      </Text>
+      <ul className="flex flex-col gap-2">
+        {guide.bncc_skills.map((skill) => (
+          <LabeledCard key={skill.code} label={`(${skill.code})`}>
+            <CardField
+              label={BNCC_ROLE_LABELS[skill.role]}
+              value={EXPERIENCE_FIELD_NAMES[skill.field]}
+            />
+            <CardField label="No vídeo" value={skill.where} />
+          </LabeledCard>
+        ))}
+      </ul>
+    </Section>
 
-  return (
-    <>
-      <Section title="Objetivos de aprendizagem e desenvolvimento da BNCC">
-        <Text size="sm" className={BODY_CLASSES}>
-          {primaryField &&
-            `Campo de experiência principal: ${EXPERIENCE_FIELD_NAMES[primaryField.code]}.`}
-          {complementaryFields.length > 0 &&
-            ` Campos complementares: ${complementaryFields.join('; ')}.`}
-        </Text>
-        <ul className="flex flex-col gap-2">
-          {guide.bncc_skills.map((skill) => (
-            <LabeledCard key={skill.code} label={`(${skill.code})`}>
-              <CardField
-                label={BNCC_ROLE_LABELS[skill.role]}
-                value={EXPERIENCE_FIELD_NAMES[skill.field]}
-              />
-              <CardField label="No vídeo" value={skill.where} />
-            </LabeledCard>
-          ))}
-        </ul>
-      </Section>
-
+    {guide.general_competency && (
       <Section title="Competência geral da BNCC">
         <Text size="sm" className={BODY_CLASSES}>
           <Text as="strong" size="sm" weight="bold" color="text-text-950">
@@ -165,57 +152,57 @@ const LearningTab = ({ guide }: { guide: TeacherGuideData }) => {
           {guide.general_competency.how}
         </Text>
       </Section>
+    )}
 
-      {guide.learning_rights.length > 0 && (
-        <Section title="Direitos de aprendizagem e desenvolvimento">
-          <Text size="sm" className={BODY_CLASSES}>
-            {LEARNING_RIGHTS_INTRO}
-          </Text>
-          <BulletList
-            items={guide.learning_rights.map((item) => (
-              <>
-                <Text as="strong" size="sm" weight="bold" color="text-text-950">
-                  {LEARNING_RIGHT_LABELS[item.right]}:
-                </Text>{' '}
-                {item.how}
-              </>
-            ))}
-          />
-        </Section>
-      )}
+    {guide.learning_rights.length > 0 && (
+      <Section title="Direitos de aprendizagem e desenvolvimento">
+        <Text size="sm" className={BODY_CLASSES}>
+          {LEARNING_RIGHTS_INTRO}
+        </Text>
+        <BulletList
+          items={guide.learning_rights.map((item) => (
+            <>
+              <Text as="strong" size="sm" weight="bold" color="text-text-950">
+                {getLearningRightLabel(item.right)}:
+              </Text>{' '}
+              {item.how}
+            </>
+          ))}
+        />
+      </Section>
+    )}
 
-      {guide.tct.length > 0 && (
-        <Section title="Temas Contemporâneos Transversais">
-          <ul className="flex flex-col gap-2">
-            {guide.tct.map((theme) => (
-              <li
-                key={theme}
-                className="p-4 rounded-xl border border-border-200 bg-background"
-              >
-                <Text size="sm" className={BODY_CLASSES}>
-                  {theme}
-                </Text>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
+    {guide.tct && guide.tct.length > 0 && (
+      <Section title="Temas Contemporâneos Transversais">
+        <ul className="flex flex-col gap-2">
+          {guide.tct.map((theme) => (
+            <li
+              key={theme}
+              className="p-4 rounded-xl border border-border-200 bg-background"
+            >
+              <Text size="sm" className={BODY_CLASSES}>
+                {theme}
+              </Text>
+            </li>
+          ))}
+        </ul>
+      </Section>
+    )}
 
-      <TextListSection
-        title="O que esperamos ver nas crianças"
-        items={guide.expected_learning}
-      />
+    <TextListSection
+      title="O que esperamos ver nas crianças"
+      items={guide.expected_learning}
+    />
 
-      {guide.computing && (
-        <Section title="Computação na Educação Infantil">
-          <Text size="sm" className={BODY_CLASSES}>
-            {guide.computing}
-          </Text>
-        </Section>
-      )}
-    </>
-  );
-};
+    {guide.computing && (
+      <Section title="Computação na Educação Infantil">
+        <Text size="sm" className={BODY_CLASSES}>
+          {guide.computing}
+        </Text>
+      </Section>
+    )}
+  </>
+);
 
 const ScenesTab = ({
   guide,
@@ -234,16 +221,17 @@ const ScenesTab = ({
     </TableHeader>
     <TableBody>
       {guide.scenes.map((scene) => {
-        const range = `${formatSeconds(scene.start)} a ${formatSeconds(scene.end)}`;
+        const start = parseTimeToSeconds(scene.start);
+        const range = `${formatSeconds(start)} a ${formatSeconds(parseTimeToSeconds(scene.end))}`;
         return (
-          <TableRow key={scene.start} variant="defaultBorderless">
+          <TableRow key={start} variant="defaultBorderless">
             <TableCell className="align-top !px-2 !py-2">
               {onSeek ? (
                 <Button
                   size="extra-small"
                   className="!px-3 !py-1.5 rounded-full"
-                  aria-label={`Ir para ${formatSeconds(scene.start)} no vídeo`}
-                  onClick={() => onSeek(scene.start)}
+                  aria-label={`Ir para ${formatSeconds(start)} no vídeo`}
+                  onClick={() => onSeek(start)}
                 >
                   {range}
                 </Button>
