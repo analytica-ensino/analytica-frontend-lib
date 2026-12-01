@@ -2170,8 +2170,11 @@ export {
   DEFAULT_CATEGORIES,
   calculateHourTicks,
   bgClassToCssVar,
+  TimeChartItemModal,
 } from './components/TimeChart/TimeChart';
 export type {
+  TimeChartItemModalProps,
+  TimeChartItemBreakdownRow,
   TimeChartProps,
   TimeChartData,
   TimeChartCategory,

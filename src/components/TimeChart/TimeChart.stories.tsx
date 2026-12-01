@@ -1,5 +1,13 @@
+import { useState } from 'react';
 import type { Story } from '@ladle/react';
-import { TimeChart, STUDENT_CATEGORIES, DEFAULT_CATEGORIES } from './TimeChart';
+import { StudentIcon } from '@phosphor-icons/react';
+import {
+  TimeChart,
+  TimeChartItemModal,
+  STUDENT_CATEGORIES,
+  DEFAULT_CATEGORIES,
+  TIME_CHART_CATEGORY_KEY,
+} from './TimeChart';
 
 // ─── Period: Semana (7 dias) ─────────────────────────────────
 
@@ -525,6 +533,66 @@ export const ApiDirectTeacher: Story = () => {
         }}
         barChartTitle="Dados de horas por semana"
       />
+    </div>
+  );
+};
+
+/**
+ * Clicking a slice opens its detail, as the gestor's Estudante tab does.
+ */
+export const PieSliceModal: Story = () => {
+  const [opened, setOpened] = useState<TIME_CHART_CATEGORY_KEY | null>(null);
+  const category = STUDENT_CATEGORIES.find((cat) => cat.key === opened);
+
+  return (
+    <div className="p-8 bg-gray-100 min-h-screen">
+      <TimeChart
+        data={{
+          categories: STUDENT_CATEGORIES,
+          hoursByPeriod: weekStudentPeriods,
+          hoursByItem: {
+            activities: 15,
+            simulations: 15,
+            questionnaires: 5,
+            content: 45,
+            recommendedLessons: 20,
+          },
+        }}
+        onPieSliceClick={setOpened}
+      />
+      {category && (
+        <TimeChartItemModal
+          isOpen
+          onClose={() => setOpened(null)}
+          title={category.label}
+          infoText="Os dados de simulados representam todos os tipos de simulados realizados."
+          totalLabel="Total de simulados realizados"
+          totalValue="16.778"
+          totalIcon={<StudentIcon />}
+          reachText="32 NREs • 124 escolas • 134 turmas • 134 estudantes"
+          summary="Os simulados ocuparam 15% das horas na plataforma pelos estudantes. O que dá 1.726 horas."
+          percentage={15}
+          colorClass={category.colorClass}
+          breakdownTitle="Porcentagem de ocupação de horas por tipo de simulados"
+          breakdown={[
+            {
+              key: 'enem',
+              label: 'Simulados tipo enem (6% - 700 horas)',
+              colorClass: category.colorClass,
+            },
+            {
+              key: 'prova',
+              label: 'Simulados tipo prova (4% - 460 horas)',
+              colorClass: category.colorClass,
+            },
+            {
+              key: 'simuladao',
+              label: 'Simulado tipo simuladão (5% - 566 horas)',
+              colorClass: category.colorClass,
+            },
+          ]}
+        />
+      )}
     </div>
   );
 };

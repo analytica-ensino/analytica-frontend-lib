@@ -123,20 +123,29 @@ describe('TimeChart', () => {
 
     it('renders correct number of legend items for student profile', () => {
       render(<TimeChart data={studentData} />);
-      expect(screen.getAllByText('Atividades', LEGEND_ONLY)).toHaveLength(2);
+      expect(
+        screen.getAllByText('Atividades (Enviadas pelo professor)', LEGEND_ONLY)
+      ).toHaveLength(2);
       expect(screen.getAllByText('Videoaulas', LEGEND_ONLY)).toHaveLength(2);
       expect(screen.getAllByText('Simulados', LEGEND_ONLY)).toHaveLength(2);
-      expect(screen.getAllByText('Questionários', LEGEND_ONLY)).toHaveLength(2);
       expect(
-        screen.getAllByText('Aulas recomendadas', LEGEND_ONLY)
+        screen.getAllByText(
+          'Questionários (Questões nas videoaulas)',
+          LEGEND_ONLY
+        )
+      ).toHaveLength(2);
+      expect(
+        screen.getAllByText('Videoaulas recomendadas', LEGEND_ONLY)
       ).toHaveLength(2);
     });
 
     it('renders correct number of legend items for teacher profile', () => {
       render(<TimeChart data={teacherData} />);
-      expect(screen.getAllByText('Atividades', LEGEND_ONLY)).toHaveLength(2);
       expect(
-        screen.getAllByText('Aulas recomendadas', LEGEND_ONLY)
+        screen.getAllByText('Atividades (Enviadas pelo professor)', LEGEND_ONLY)
+      ).toHaveLength(2);
+      expect(
+        screen.getAllByText('Videoaulas recomendadas', LEGEND_ONLY)
       ).toHaveLength(2);
     });
 
@@ -178,7 +187,9 @@ describe('TimeChart', () => {
       });
       expect(pie).toHaveAttribute('aria-describedby', pieTable.id);
       expect(
-        within(pieTable).getByRole('rowheader', { name: 'Atividades' })
+        within(pieTable).getByRole('rowheader', {
+          name: 'Atividades (Enviadas pelo professor)',
+        })
       ).toBeInTheDocument();
       expect(within(pieTable).getAllByRole('cell')[0].textContent).toMatch(
         /%$/
@@ -289,6 +300,63 @@ describe('TimeChart', () => {
       const pieChart = screen.getByTestId('pie-chart');
       const circle = pieChart.querySelector('circle');
       expect(circle).toBeInTheDocument();
+    });
+  });
+
+  describe('Pie slice click', () => {
+    it('keeps the pie a plain picture when nobody listens for clicks', () => {
+      render(<TimeChart data={studentData} />);
+
+      expect(screen.queryByRole('button', { name: /%$/ })).toBeNull();
+      expect(screen.getByTestId('pie-chart')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    });
+
+    it('turns each slice into a button that reports its category', () => {
+      const onPieSliceClick = jest.fn();
+      render(
+        <TimeChart data={studentData} onPieSliceClick={onPieSliceClick} />
+      );
+
+      fireEvent.click(screen.getByTestId('pie-slice-simulations'));
+
+      expect(onPieSliceClick).toHaveBeenCalledWith(
+        TIME_CHART_CATEGORY_KEY.SIMULATIONS
+      );
+      expect(screen.getByTestId('pie-slice-simulations')).toHaveAttribute(
+        'role',
+        'button'
+      );
+    });
+
+    it('opens a slice from the keyboard with Enter and Space', () => {
+      const onPieSliceClick = jest.fn();
+      render(
+        <TimeChart data={studentData} onPieSliceClick={onPieSliceClick} />
+      );
+      const slice = screen.getByTestId('pie-slice-content');
+
+      fireEvent.keyDown(slice, { key: 'Enter' });
+      fireEvent.keyDown(slice, { key: ' ' });
+      fireEvent.keyDown(slice, { key: 'a' });
+
+      expect(onPieSliceClick).toHaveBeenCalledTimes(2);
+      expect(onPieSliceClick).toHaveBeenCalledWith(
+        TIME_CHART_CATEGORY_KEY.CONTENT
+      );
+    });
+
+    it('names the slice by its label and share, and the pie group by its title', () => {
+      render(<TimeChart data={studentData} onPieSliceClick={jest.fn()} />);
+
+      expect(
+        screen.getByRole('button', { name: /^Videoaulas: \d+%$/ })
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('group', { name: 'Dados de horas por item' })
+      ).toBeInTheDocument();
     });
   });
 
@@ -448,7 +516,9 @@ describe('Hover interactions', () => {
         (_, el) =>
           el?.tagName === 'SPAN' &&
           el?.className.includes('font-bold') &&
-          /Atividades:.*%/.test(el?.textContent ?? '')
+          /Atividades \(Enviadas pelo professor\):.*%/.test(
+            el?.textContent ?? ''
+          )
       );
       expect(pieTooltip).toBeInTheDocument();
     });
@@ -463,7 +533,9 @@ describe('Hover interactions', () => {
         (_, el) =>
           el?.tagName === 'SPAN' &&
           el?.className.includes('font-bold') &&
-          /Atividades:.*%/.test(el?.textContent ?? '')
+          /Atividades \(Enviadas pelo professor\):.*%/.test(
+            el?.textContent ?? ''
+          )
       );
       expect(pieTooltip).toBeInTheDocument();
 
@@ -472,7 +544,9 @@ describe('Hover interactions', () => {
         (_, el) =>
           el?.tagName === 'SPAN' &&
           el?.className.includes('font-bold') &&
-          /Atividades:.*%/.test(el?.textContent ?? '')
+          /Atividades \(Enviadas pelo professor\):.*%/.test(
+            el?.textContent ?? ''
+          )
       );
       expect(pieTooltipAfter).not.toBeInTheDocument();
     });

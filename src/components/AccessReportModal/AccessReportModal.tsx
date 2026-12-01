@@ -152,7 +152,7 @@ function buildStudentHoursSlices(
   // TimeChart so the modal breakdown matches the page chart 1:1.
   return [
     {
-      label: 'Atividades',
+      label: 'Atividades (Enviadas pelo professor)',
       value: hoursByItem.activities.percentage,
       colorClass: 'bg-success-700',
     },
@@ -162,7 +162,7 @@ function buildStudentHoursSlices(
       colorClass: 'bg-warning-300',
     },
     {
-      label: 'Questionários',
+      label: 'Questionários (Questões nas videoaulas)',
       value: hoursByItem.questionnaires.percentage,
       colorClass: 'bg-indicator-info',
     },
@@ -172,7 +172,7 @@ function buildStudentHoursSlices(
       colorClass: 'bg-success-300',
     },
     {
-      label: 'Aulas recomendadas',
+      label: 'Videoaulas recomendadas',
       value: hoursByItem.recommendedLessons.percentage,
       colorClass: 'bg-indicator-positive',
     },
@@ -245,7 +245,7 @@ const StudentModalContent = ({
         <MetricBox label="Tempo total" value={data.accessData.totalTime} />
         <MetricBox label="Videoaulas" value={data.accessData.contentTime} />
         <MetricBox
-          label="Aulas recomendadas"
+          label="Videoaulas recomendadas"
           value={data.accessData.recommendedLessonsTime}
         />
         <MetricBox label="Simulados" value={data.accessData.simulationsTime} />
