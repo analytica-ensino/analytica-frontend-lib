@@ -127,10 +127,10 @@ describe('AccessReportModal', () => {
       );
       expect(screen.getByText('Tempo total')).toBeInTheDocument();
       expect(screen.getAllByText('Videoaulas').length).toBeGreaterThan(0);
-      // 'Aulas recomendadas' now appears both as a metric box and a pie legend
-      expect(screen.getAllByText('Aulas recomendadas').length).toBeGreaterThan(
-        0
-      );
+      // 'Videoaulas recomendadas' appears both as a metric box and a pie legend
+      expect(
+        screen.getAllByText('Videoaulas recomendadas').length
+      ).toBeGreaterThan(0);
       expect(screen.getAllByText('Simulados').length).toBeGreaterThan(0);
       expect(screen.getByText('Quantidade de acessos')).toBeInTheDocument();
       expect(screen.getByText('Último acesso')).toBeInTheDocument();
@@ -194,13 +194,17 @@ describe('AccessReportModal', () => {
       );
       expect(screen.getByText('Dados de horas por item')).toBeInTheDocument();
       // 5 categories mirroring the reports page STUDENT_CATEGORIES
-      expect(screen.getAllByText('Atividades').length).toBeGreaterThan(0);
+      expect(
+        screen.getByText('Atividades (Enviadas pelo professor)')
+      ).toBeInTheDocument();
       expect(screen.getAllByText('Simulados').length).toBeGreaterThan(0);
-      expect(screen.getByText('Questionários')).toBeInTheDocument();
+      expect(
+        screen.getByText('Questionários (Questões nas videoaulas)')
+      ).toBeInTheDocument();
       expect(screen.getAllByText('Videoaulas').length).toBeGreaterThan(0);
-      expect(screen.getAllByText('Aulas recomendadas').length).toBeGreaterThan(
-        0
-      );
+      expect(
+        screen.getAllByText('Videoaulas recomendadas').length
+      ).toBeGreaterThan(0);
     });
 
     it('should render SVG pie charts', () => {

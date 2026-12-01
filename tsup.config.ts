@@ -458,7 +458,7 @@ export default defineConfig({
       'src/components/StudentLessonProgressModal/types.ts', // StudentLessonProgressData
     'StudentPerformanceDetailsModal/types/index':
       'src/components/StudentPerformanceDetailsModal/types.ts', // StudentPerformanceDetailsData
-    'TimeChart/index': 'src/components/TimeChart/TimeChart.tsx', // DEFAULT_CATEGORIES, STUDENT_CATEGORIES, TimeChart, TimeChartData
+    'TimeChart/index': 'src/components/TimeChart/TimeChart.tsx', // DEFAULT_CATEGORIES, STUDENT_CATEGORIES, TimeChart, TimeChartData, TimeChartItemModal
     'TimeReport/index': 'src/components/TimeReport/TimeReport.tsx', // TimeReport, TimeReportData, TimeReportTab, formatHoursToTime, formatVariation, getTrendDirection
     'ToggleSwitch/index': 'src/components/ToggleSwitch/ToggleSwitch.tsx', // ToggleSwitch
     'TokenValidation/index':

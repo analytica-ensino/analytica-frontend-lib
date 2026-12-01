@@ -290,6 +290,17 @@ export interface ModulesConfig {
   actionPlans: boolean;
 
   /**
+   * Papolê video library (AE-3371; opt-in per institution, off by default):
+   * animations for Early Childhood, played by the students and, with the
+   * Teacher Guide, by teachers and managers. Only inside the Papolê: the
+   * backend answers it off for an institution outside the READING_FLUENCY
+   * content variant, whatever the flag says. Only a real `true` switches it
+   * on: a missing key (an older backend, an older persisted state) reads as
+   * off. Consumed via `useModules().hasPapoleVideos`.
+   */
+  papoleVideos: boolean;
+
+  /**
    * Tokens the whole institution may spend on the AI assistant a month, all
    * profiles together (AE-3357); null means no cap. Institution-wide only,
    * kept out of `aiAssistant` so no profile carries its own. Consumed via
@@ -371,6 +382,9 @@ export const DEFAULT_MODULES: ModulesConfig = {
 
   // Action plans off by default (opt-in per institution)
   actionPlans: false,
+
+  // Papolê videos off by default (opt-in per institution, Papolê only)
+  papoleVideos: false,
 
   // No monthly token cap for the AI assistant unless the institution sets one
   aiAssistantMonthlyTokens: null,

@@ -1,4 +1,10 @@
-import { useId, useState, type HTMLAttributes, type ReactNode } from 'react';
+import {
+  useId,
+  useState,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import Text from '../Text/Text';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { cn } from '../../utils/utils';
@@ -78,6 +84,11 @@ export interface TimeChartProps extends HTMLAttributes<HTMLDivElement> {
    * Defaults to 'h' (hours). Pass '' for plain counts.
    */
   unitSuffix?: string;
+  /**
+   * Called with the category of the pie slice the user clicks (or activates
+   * with Enter/Space). Omit it and the pie stays a plain picture.
+   */
+  onPieSliceClick?: (key: TIME_CHART_CATEGORY_KEY) => void;
 }
 
 /**
@@ -86,7 +97,7 @@ export interface TimeChartProps extends HTMLAttributes<HTMLDivElement> {
 export const STUDENT_CATEGORIES: TimeChartCategory[] = [
   {
     key: TIME_CHART_CATEGORY_KEY.ACTIVITIES,
-    label: 'Atividades',
+    label: 'Atividades (Enviadas pelo professor)',
     colorClass: 'bg-success-700',
   },
   {
@@ -96,7 +107,7 @@ export const STUDENT_CATEGORIES: TimeChartCategory[] = [
   },
   {
     key: TIME_CHART_CATEGORY_KEY.QUESTIONNAIRES,
-    label: 'Questionários',
+    label: 'Questionários (Questões nas videoaulas)',
     colorClass: 'bg-indicator-info',
   },
   {
@@ -106,7 +117,7 @@ export const STUDENT_CATEGORIES: TimeChartCategory[] = [
   },
   {
     key: TIME_CHART_CATEGORY_KEY.RECOMMENDED_LESSONS,
-    label: 'Aulas recomendadas',
+    label: 'Videoaulas recomendadas',
     colorClass: 'bg-indicator-positive',
   },
 ];
@@ -117,12 +128,12 @@ export const STUDENT_CATEGORIES: TimeChartCategory[] = [
 export const DEFAULT_CATEGORIES: TimeChartCategory[] = [
   {
     key: TIME_CHART_CATEGORY_KEY.ACTIVITIES,
-    label: 'Atividades',
+    label: 'Atividades (Enviadas pelo professor)',
     colorClass: 'bg-success-700',
   },
   {
     key: TIME_CHART_CATEGORY_KEY.RECOMMENDED_LESSONS,
-    label: 'Aulas recomendadas',
+    label: 'Videoaulas recomendadas',
     colorClass: 'bg-indicator-positive',
   },
 ];
@@ -433,10 +444,12 @@ const PieChart = ({
   categories,
   totals,
   size,
+  onSliceClick,
 }: {
   categories: TimeChartCategory[];
   totals: Record<string, number>;
   size: number;
+  onSliceClick?: (key: TIME_CHART_CATEGORY_KEY) => void;
 }) => {
   const [hoveredSlice, setHoveredSlice] = useState<string | null>(null);
 
@@ -501,7 +514,7 @@ const PieChart = ({
         width={size}
         height={size}
         viewBox={`0 0 ${size} ${size}`}
-        aria-hidden="true"
+        aria-hidden={onSliceClick ? undefined : 'true'}
         data-testid="pie-chart"
         onMouseLeave={() => setHoveredSlice(null)}
       >
@@ -529,7 +542,21 @@ const PieChart = ({
               key={slice.cat.key}
               data-testid={`pie-slice-${slice.cat.key}`}
               onMouseEnter={() => setHoveredSlice(slice.cat.key)}
-              className="cursor-pointer"
+              className="cursor-pointer outline-none focus-visible:opacity-80"
+              {...(onSliceClick && {
+                role: 'button',
+                tabIndex: 0,
+                'aria-label': `${slice.cat.label}: ${Math.round(slice.percentage)}%`,
+                onClick: () => onSliceClick(slice.cat.key),
+                onFocus: () => setHoveredSlice(slice.cat.key),
+                onBlur: () => setHoveredSlice(null),
+                onKeyDown: (event: KeyboardEvent<SVGGElement>) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault();
+                    onSliceClick(slice.cat.key);
+                  }
+                },
+              })}
             >
               {slice.percentage >= 99.99 ? (
                 <circle
@@ -649,6 +676,7 @@ export const TimeChart = ({
   chartHeight = 180,
   pieSize = 200,
   unitSuffix = 'h',
+  onPieSliceClick,
   className,
   ...props
 }: TimeChartProps) => {
@@ -757,8 +785,10 @@ export const TimeChart = ({
       <ChartCard title={pieChartTitle} categories={categories}>
         {/* O SVG da pizza é aria-hidden: o leitor de tela recebe o nome do
             gráfico aqui e os percentuais pela tabela sr-only. */}
+        {/* Clicável, as fatias viram botões: dentro de role="img" eles
+            sumiriam para o leitor de tela, então o grupo leva o nome. */}
         <div
-          role="img"
+          role={onPieSliceClick ? 'group' : 'img'}
           aria-label={pieChartTitle}
           aria-describedby={pieTableId}
           className="flex items-center justify-center py-4"
@@ -767,6 +797,7 @@ export const TimeChart = ({
             categories={categories}
             totals={categoryTotals}
             size={pieSize}
+            onSliceClick={onPieSliceClick}
           />
         </div>
         <ChartDataTable
@@ -782,5 +813,11 @@ export const TimeChart = ({
     </div>
   );
 };
+
+export {
+  TimeChartItemModal,
+  type TimeChartItemModalProps,
+  type TimeChartItemBreakdownRow,
+} from './TimeChartItemModal';
 
 export default TimeChart;

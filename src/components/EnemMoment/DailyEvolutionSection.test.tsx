@@ -60,7 +60,7 @@ function renderSection(
 const daysTable = () =>
   screen
     .getAllByRole('table')
-    .find((table) => !table.classList.contains('sr-only')) as HTMLElement;
+    .find((table) => !table.closest('.sr-only')) as HTMLElement;
 
 /** The visual legend only, ignoring the sr-only data table headers. */
 const LEGEND_ONLY = { ignore: 'script, style, th' };

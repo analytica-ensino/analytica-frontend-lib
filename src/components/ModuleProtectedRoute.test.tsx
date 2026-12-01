@@ -66,6 +66,7 @@ const createMockModulesReturn = (
   hasLessonVideoMp4Only: false,
   hasEbooks: false,
   hasActionPlans: false,
+  hasPapoleVideos: false,
   hasAiAssistant: false,
   aiAssistantMonthlyQuestions: 100,
   aiAssistantMonthlyTokens: null,
