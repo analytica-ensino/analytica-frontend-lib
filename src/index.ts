@@ -822,6 +822,23 @@ export type { NoSearchResultProps } from './components/NoSearchResult/NoSearchRe
 export { default as EmptyState } from './components/EmptyState/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState/EmptyState';
 export { default as VideoPlayer } from './components/VideoPlayer/VideoPlayer';
+export {
+  TeacherGuide,
+  TeacherGuideTab,
+  ExperienceFieldCode,
+  ExperienceFieldRole,
+  BnccSkillRole,
+  LearningRight,
+} from './components/TeacherGuide';
+export type {
+  TeacherGuideProps,
+  TeacherGuideData,
+  TeacherGuideScene,
+  TeacherGuideExperienceField,
+  TeacherGuideBnccSkill,
+  TeacherGuideLearningRight,
+  TeacherGuideSituation,
+} from './components/TeacherGuide';
 export { default as Whiteboard } from './components/Whiteboard/Whiteboard';
 export { default as DownloadButton } from './components/DownloadButton/DownloadButton';
 
