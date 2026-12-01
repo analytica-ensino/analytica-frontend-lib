@@ -58,6 +58,10 @@ interface CreateProps extends ActionPlanFormModalBaseProps {
   schoolId?: string;
   /** The title the form starts with, which the person may change */
   suggestedTitle?: string;
+  /** The description the form starts with (an assistant draft, AE-3362) */
+  suggestedDescription?: string;
+  /** The deadline the form starts with, YYYY-MM-DD */
+  suggestedDeadline?: string | null;
 }
 
 export type ActionPlanFormModalProps = EditProps | CreateProps;
@@ -93,8 +97,16 @@ export const ActionPlanFormModal = (
   const [title, setTitle] = useState(
     props.mode === 'edit' ? props.plan.title : (props.suggestedTitle ?? '')
   );
-  const [description, setDescription] = useState(plan?.description ?? '');
-  const [deadline, setDeadline] = useState(plan?.deadline ?? '');
+  const [description, setDescription] = useState(
+    props.mode === 'edit'
+      ? (props.plan.description ?? '')
+      : (props.suggestedDescription ?? '')
+  );
+  const [deadline, setDeadline] = useState(
+    props.mode === 'edit'
+      ? props.plan.deadline
+      : (props.suggestedDeadline ?? '')
+  );
   const [responsibleId, setResponsibleId] = useState(
     plan?.responsible?.userInstitutionId ?? ''
   );

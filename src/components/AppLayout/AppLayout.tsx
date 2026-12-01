@@ -48,6 +48,12 @@ export interface AppLayoutProps {
    * content). Use for floating widgets like `<ZendeskWidget />`.
    */
   bottomSlot?: ReactNode;
+  /**
+   * Optional panel docked on the right, the full height of the screen (the AI
+   * assistant, AE-3362). The page shrinks to make room for it. Left out, the
+   * layout is exactly as before.
+   */
+  asideSlot?: ReactNode;
 }
 
 /**
@@ -68,13 +74,18 @@ export const AppLayout = ({
   contentMaxWidth,
   children,
   bottomSlot,
+  asideSlot,
 }: AppLayoutProps) => {
   const visibleItems = menuItems.filter((item) => item.visible !== false);
 
-  return (
+  const layout = (
     <div
       data-component="AppLayout"
-      className="w-screen min-h-[100dvh] md:h-[100dvh] bg-secondary-50 flex flex-col items-center overflow-x-hidden md:overflow-hidden"
+      className={
+        asideSlot
+          ? 'min-w-0 flex-1 min-h-[100dvh] md:h-[100dvh] bg-secondary-50 flex flex-col items-center overflow-x-hidden md:overflow-hidden'
+          : 'w-screen min-h-[100dvh] md:h-[100dvh] bg-secondary-50 flex flex-col items-center overflow-x-hidden md:overflow-hidden'
+      }
     >
       {header}
       {/* Landmarks: `nav` e `main` deixam o leitor de tela pular direto para o
@@ -107,6 +118,14 @@ export const AppLayout = ({
         </PageContainer>
       </main>
       {bottomSlot}
+    </div>
+  );
+
+  if (!asideSlot) return layout;
+  return (
+    <div className="flex h-[100dvh] w-screen overflow-hidden">
+      {layout}
+      {asideSlot}
     </div>
   );
 };

@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { TrashIcon, PlusIcon } from '@phosphor-icons/react';
 import Text from '../Text/Text';
 import Button from '../Button/Button';
@@ -18,6 +19,18 @@ export interface ChatbotConversationListProps {
   onDelete: (id: string) => void;
   onStartNew: () => void;
   className?: string;
+  /** Shown under "Nova conversa" (e.g. a search field) */
+  searchSlot?: ReactNode;
+  /** Heading above the list, e.g. "Conversas" */
+  listTitle?: string;
+  /** Pinned under the list (e.g. the monthly usage) */
+  footerSlot?: ReactNode;
+  /** Replaces the trash button of each row (e.g. a "⋮" menu) */
+  renderItemActions?: (conversation: ChatbotConversation) => ReactNode;
+  /** Replaces the row's date format */
+  formatItemDate?: (value: Date | string) => string;
+  /** Look of "Nova conversa"; solid by default */
+  newConversationVariant?: 'solid' | 'outline';
 }
 
 /**
@@ -48,6 +61,12 @@ export default function ChatbotConversationList({
   onDelete,
   onStartNew,
   className,
+  searchSlot,
+  listTitle,
+  footerSlot,
+  renderItemActions,
+  formatItemDate = formatDate,
+  newConversationVariant = 'solid',
 }: Readonly<ChatbotConversationListProps>) {
   return (
     <div
@@ -56,9 +75,9 @@ export default function ChatbotConversationList({
         className
       )}
     >
-      <div className="p-3">
+      <div className="flex flex-col gap-3 p-3">
         <Button
-          variant="solid"
+          variant={newConversationVariant}
           action="primary"
           size="small"
           onClick={onStartNew}
@@ -67,9 +86,16 @@ export default function ChatbotConversationList({
         >
           Nova conversa
         </Button>
+        {searchSlot}
+        {listTitle && (
+          <Text size="md" weight="medium" className="text-text-900">
+            {listTitle}
+          </Text>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 pb-2">{renderBody()}</div>
+      {footerSlot}
     </div>
   );
 
@@ -110,7 +136,7 @@ export default function ChatbotConversationList({
                 <Button
                   variant="raw"
                   onClick={() => onSelect(c.id)}
-                  className="flex-1 text-left"
+                  className="min-w-0 flex-1 text-left"
                 >
                   <Text
                     size="sm"
@@ -120,15 +146,19 @@ export default function ChatbotConversationList({
                     {c.title || 'Conversa sem título'}
                   </Text>
                   <Text size="2xs" className="text-text-400">
-                    {formatDate(c.lastMessageAt)}
+                    {formatItemDate(c.lastMessageAt)}
                   </Text>
                 </Button>
-                <IconButton
-                  size="sm"
-                  aria-label={`Excluir conversa ${c.title || ''}`.trim()}
-                  onClick={() => onDelete(c.id)}
-                  icon={<TrashIcon size={14} />}
-                />
+                {renderItemActions ? (
+                  renderItemActions(c)
+                ) : (
+                  <IconButton
+                    size="sm"
+                    aria-label={`Excluir conversa ${c.title || ''}`.trim()}
+                    onClick={() => onDelete(c.id)}
+                    icon={<TrashIcon size={14} />}
+                  />
+                )}
               </div>
             </li>
           );

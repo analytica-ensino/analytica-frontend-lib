@@ -1,0 +1,182 @@
+import type { AiAssistantUsage } from '../../types/aiAssistant';
+
+/**
+ * From how many questions left the "perto do limite" alert shows. The Figma
+ * only draws the case of 1 (to confirm with design).
+ */
+export const AI_ASSISTANT_NEAR_LIMIT = 1;
+
+/** Questions the welcome card suggests (manager texts, from the Figma) */
+export const AI_ASSISTANT_SUGGESTIONS = [
+  'Quais escolas tiveram desempenho mais baixo no último simulado?',
+  'Quais escolas tiveram menor taxa de leitura?',
+  'Quais escolas tiveram desempenho mais baixo na última atividade?',
+] as const;
+
+/**
+ * Sentences that take turns while the answer is on its way. Placeholder
+ * texts: the Figma frames with the real ones (7019:20629, 7019:20639,
+ * 7019:20649) could not be read.
+ */
+export const AI_ASSISTANT_LOADING_MESSAGES = [
+  'Consultando os relatórios...',
+  'Analisando os dados...',
+  'Organizando a resposta...',
+] as const;
+
+const MONTHS = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
+];
+
+const TIME_ZONE = 'America/Sao_Paulo';
+
+/**
+ * The parts of a date in São Paulo.
+ * @param {Date} date - The instant
+ * @returns {{day: number, month: number, year: number, hour: string, minute: string}} Its parts
+ */
+const saoPauloParts = (date: Date) => {
+  const parts = Object.fromEntries(
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: TIME_ZONE,
+      day: 'numeric',
+      month: 'numeric',
+      year: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23',
+    })
+      .formatToParts(date)
+      .map((part) => [part.type, part.value])
+  );
+  return {
+    day: Number(parts.day),
+    month: Number(parts.month) - 1,
+    year: Number(parts.year),
+    hour: String(Number(parts.hour)),
+    minute: parts.minute,
+  };
+};
+
+/**
+ * A message's date as the panel shows it: "5 Maio 2025 • 9:35".
+ * @param {string} value - ISO date
+ * @returns {string} The date, or an empty string when invalid
+ */
+export const formatAiAssistantDate = (value: string): string => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const { day, month, year, hour, minute } = saoPauloParts(date);
+  return `${day} ${MONTHS[month]} ${year} • ${hour}:${minute}`;
+};
+
+/**
+ * When the questions renew: "1º de junho".
+ * @param {string} value - ISO date (`renewsAt`)
+ * @returns {string} The day and month, or an empty string when invalid
+ */
+export const formatAiAssistantRenewal = (value: string): string => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '';
+  const { day, month } = saoPauloParts(date);
+  return `${day === 1 ? '1º' : day} de ${MONTHS[month].toLowerCase()}`;
+};
+
+/**
+ * "Dados atualizados" of a source: "Hoje, às 00:00" or "5 Maio 2025 • 9:35".
+ * @param {string} value - ISO date
+ * @param {Date} now - The current instant
+ * @returns {string} The text
+ */
+export const formatAiAssistantDataUpdatedAt = (
+  value: string,
+  now: Date = new Date()
+): string => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  const at = saoPauloParts(date);
+  const today = saoPauloParts(now);
+  if (
+    at.day === today.day &&
+    at.month === today.month &&
+    at.year === today.year
+  ) {
+    return `Hoje, às ${at.hour.padStart(2, '0')}:${at.minute}`;
+  }
+  return formatAiAssistantDate(value);
+};
+
+/** How full the month is, for the badge and the usage bar */
+export type AiAssistantUsageTone = 'positive' | 'warning' | 'error';
+
+/**
+ * The colour of the usage: green below half, orange from half, red when
+ * every question was used (cut points to confirm with design).
+ * @param {AiAssistantUsage} usage - The month's usage
+ * @returns {AiAssistantUsageTone} The tone
+ */
+export const getAiAssistantUsageTone = (
+  usage: AiAssistantUsage
+): AiAssistantUsageTone => {
+  if (usage.questionsRemaining <= 0) return 'error';
+  if (usage.questionsUsed * 2 >= usage.questionsLimit) return 'warning';
+  return 'positive';
+};
+
+/**
+ * "Você atingiu o limite de 100 perguntas. Renova em 1º de junho."
+ * @param {number} limit - The monthly limit
+ * @param {string | undefined} renewsAt - ISO date of renewal
+ * @returns {string} The sentence
+ */
+export const formatAiAssistantLimitReached = (
+  limit: number,
+  renewsAt?: string
+): string => {
+  const renewal = renewsAt ? formatAiAssistantRenewal(renewsAt) : '';
+  const base = `Você atingiu o limite de ${limit} perguntas.`;
+  return renewal ? `${base} Renova em ${renewal}.` : base;
+};
+
+/**
+ * "Restam 72 perguntas neste mês." / "Resta 1 pergunta neste mês."
+ * @param {number} remaining - Questions left
+ * @returns {string} The sentence
+ */
+export const formatAiAssistantRemaining = (remaining: number): string =>
+  remaining === 1
+    ? 'Resta 1 pergunta neste mês.'
+    : `Restam ${remaining} perguntas neste mês.`;
+
+/**
+ * The welcome card's badge: "Você tem 99 perguntas" or the limit reached.
+ * @param {AiAssistantUsage} usage - The month's usage
+ * @returns {string} The text
+ */
+export const formatAiAssistantBadge = (usage: AiAssistantUsage): string => {
+  if (usage.questionsRemaining <= 0) {
+    return `Você atingiu o limite de ${usage.questionsLimit} perguntas`;
+  }
+  return usage.questionsRemaining === 1
+    ? 'Você tem 1 pergunta'
+    : `Você tem ${usage.questionsRemaining} perguntas`;
+};
+
+/**
+ * The first name of a person, for "Olá, Ana!".
+ * @param {string | null | undefined} name - The full name
+ * @returns {string} The first name, or an empty string
+ */
+export const getFirstName = (name?: string | null): string =>
+  name?.trim().split(/\s+/)[0] ?? '';
