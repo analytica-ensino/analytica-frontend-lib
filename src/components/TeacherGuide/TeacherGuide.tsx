@@ -227,9 +227,9 @@ const ScenesTab = ({
   <Table variant="borderless">
     <TableHeader>
       <TableRow variant="defaultBorderless">
-        <TableHead>Trecho</TableHead>
-        <TableHead>O que acontece</TableHead>
-        <TableHead>Conceito</TableHead>
+        <TableHead className="!px-2 !text-sm">Trecho</TableHead>
+        <TableHead className="!px-2 !text-sm">O que acontece</TableHead>
+        <TableHead className="!px-2 !text-sm">Conceito</TableHead>
       </TableRow>
     </TableHeader>
     <TableBody>
@@ -237,7 +237,7 @@ const ScenesTab = ({
         const range = `${formatSeconds(scene.start)} a ${formatSeconds(scene.end)}`;
         return (
           <TableRow key={scene.start} variant="defaultBorderless">
-            <TableCell className="whitespace-nowrap align-top">
+            <TableCell className="align-top !px-2 !py-2">
               {onSeek ? (
                 <Button
                   size="extra-small"
@@ -253,12 +253,12 @@ const ScenesTab = ({
                 </Text>
               )}
             </TableCell>
-            <TableCell className="align-top">
+            <TableCell className="align-top whitespace-normal !px-2 !py-2">
               <Text size="sm" className={BODY_CLASSES}>
                 {scene.description}
               </Text>
             </TableCell>
-            <TableCell className="align-top">
+            <TableCell className="align-top whitespace-normal !px-2 !py-2">
               <Text size="sm" className={BODY_CLASSES}>
                 {scene.focus}
               </Text>
@@ -358,7 +358,7 @@ export const TeacherGuide = ({
               variant="menu2"
               id={tabId(tab.value)}
               aria-controls={panelId(tab.value)}
-              className="!text-sm"
+              className="!text-sm !px-2 whitespace-nowrap"
             >
               {tab.label}
             </MenuItem>

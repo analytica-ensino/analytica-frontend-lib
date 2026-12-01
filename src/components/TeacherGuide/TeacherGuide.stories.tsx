@@ -13,7 +13,11 @@ export default {
 export const Default: Story = () => {
   const [lastSeek, setLastSeek] = useState<number | null>(null);
   return (
-    <div className="max-w-3xl p-6 flex flex-col gap-4">
+    <div
+      data-theme="papole-light"
+      className="bg-background w-full p-6 flex flex-col gap-4"
+      style={{ width: 800 }}
+    >
       <TeacherGuide guide={TEACHER_GUIDE_EI01} onSeek={setLastSeek} />
       <Text size="sm" className="text-text-600">
         Último onSeek:{' '}
@@ -25,14 +29,22 @@ export const Default: Story = () => {
 
 /** Sem `onSeek`: o tempo das cenas aparece como texto. */
 export const WithoutSeek: Story = () => (
-  <div className="max-w-3xl p-6">
+  <div
+    data-theme="papole-light"
+    className="bg-background w-full p-6"
+    style={{ width: 800 }}
+  >
     <TeacherGuide guide={TEACHER_GUIDE_EI01} />
   </div>
 );
 
 /** Tema escuro (Papolê). */
 export const DarkTheme: Story = () => (
-  <div data-theme="papole-dark" className="bg-background max-w-3xl p-6">
+  <div
+    data-theme="papole-dark"
+    className="bg-background w-full p-6"
+    style={{ width: 800 }}
+  >
     <TeacherGuide guide={TEACHER_GUIDE_EI01} onSeek={() => undefined} />
   </div>
 );
