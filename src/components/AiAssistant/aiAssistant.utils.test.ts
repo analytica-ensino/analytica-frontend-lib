@@ -1,0 +1,76 @@
+import {
+  formatAiAssistantBadge,
+  formatAiAssistantDataUpdatedAt,
+  formatAiAssistantDate,
+  formatAiAssistantLimitReached,
+  formatAiAssistantRemaining,
+  formatAiAssistantRenewal,
+  getAiAssistantUsageTone,
+  getFirstName,
+} from './aiAssistant.utils';
+
+const usage = (used: number, limit = 100) => ({
+  questionsUsed: used,
+  questionsLimit: limit,
+  questionsRemaining: Math.max(limit - used, 0),
+  renewsAt: '2026-12-01T03:00:00.000Z',
+});
+
+describe('aiAssistant.utils', () => {
+  it('formats dates in São Paulo time', () => {
+    expect(formatAiAssistantDate('2025-05-05T12:35:00Z')).toBe(
+      '5 Maio 2025 • 9:35'
+    );
+    expect(formatAiAssistantDate('x')).toBe('');
+  });
+
+  it('formats the renewal on the 1st', () => {
+    expect(formatAiAssistantRenewal('2026-06-01T03:00:00Z')).toBe(
+      '1º de junho'
+    );
+    expect(formatAiAssistantRenewal('2026-06-10T15:00:00Z')).toBe(
+      '10 de junho'
+    );
+    expect(formatAiAssistantRenewal('x')).toBe('');
+  });
+
+  it('reads today as "Hoje, às"', () => {
+    const now = new Date('2026-11-29T15:00:00Z');
+    expect(formatAiAssistantDataUpdatedAt('2026-11-29T03:00:00Z', now)).toBe(
+      'Hoje, às 00:00'
+    );
+    expect(formatAiAssistantDataUpdatedAt('2026-11-20T12:35:00Z', now)).toBe(
+      '20 Novembro 2026 • 9:35'
+    );
+    expect(formatAiAssistantDataUpdatedAt('x', now)).toBe('—');
+  });
+
+  it('colours the usage', () => {
+    expect(getAiAssistantUsageTone(usage(28))).toBe('positive');
+    expect(getAiAssistantUsageTone(usage(50))).toBe('warning');
+    expect(getAiAssistantUsageTone(usage(100))).toBe('error');
+  });
+
+  it('writes the usage texts with plurals', () => {
+    expect(formatAiAssistantRemaining(72)).toBe(
+      'Restam 72 perguntas neste mês.'
+    );
+    expect(formatAiAssistantRemaining(1)).toBe('Resta 1 pergunta neste mês.');
+    expect(formatAiAssistantBadge(usage(1))).toBe('Você tem 99 perguntas');
+    expect(formatAiAssistantBadge(usage(99))).toBe('Você tem 1 pergunta');
+    expect(formatAiAssistantBadge(usage(100))).toBe(
+      'Você atingiu o limite de 100 perguntas'
+    );
+    expect(formatAiAssistantLimitReached(100, '2026-06-01T03:00:00Z')).toBe(
+      'Você atingiu o limite de 100 perguntas. Renova em 1º de junho.'
+    );
+    expect(formatAiAssistantLimitReached(100)).toBe(
+      'Você atingiu o limite de 100 perguntas.'
+    );
+  });
+
+  it('takes the first name', () => {
+    expect(getFirstName('  Ana Maria ')).toBe('Ana');
+    expect(getFirstName(null)).toBe('');
+  });
+});

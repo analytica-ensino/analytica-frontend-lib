@@ -172,4 +172,25 @@ describe('AppLayout', () => {
     expect(screen.getByRole('main')).toHaveTextContent('Conteúdo');
     expect(screen.getByRole('main')).not.toHaveTextContent('Painel');
   });
+
+  it('docks the aside beside the page, which shrinks to fit (AE-3362)', () => {
+    render(
+      <AppLayout
+        header={<header>Topo</header>}
+        menuItems={baseItems}
+        activeMenuValue="home"
+        onMenuItemClick={jest.fn()}
+        asideSlot={<aside aria-label="Assistente de IA">Painel</aside>}
+      >
+        <p>Conteúdo</p>
+      </AppLayout>
+    );
+
+    const root = document.querySelector('[data-component="AppLayout"]');
+    expect(root?.className).toContain('flex-1');
+    expect(root?.className).not.toContain('w-screen');
+    expect(root?.nextElementSibling).toBe(
+      screen.getByRole('complementary', { name: 'Assistente de IA' })
+    );
+  });
 });

@@ -270,12 +270,20 @@ const ClassroomTab = ({ guide }: { guide: TeacherGuideData }) => (
 const MediationTab = ({ guide }: { guide: TeacherGuideData }) => (
   <>
     <TextListSection title="Perguntas que ajudam" items={guide.questions} />
-    <TextListSection
-      title="Situações comuns e como intervir"
-      items={guide.situations.map(
-        (item) => `${item.situation} ${item.what_to_do}`
-      )}
-    />
+    {guide.situations.length > 0 && (
+      <Section title="Situações comuns e como intervir">
+        <BulletList
+          items={guide.situations.map((item) => (
+            <>
+              <Text as="strong" size="sm" weight="bold" color="text-text-950">
+                {item.situation}
+              </Text>{' '}
+              {item.what_to_do}
+            </>
+          ))}
+        />
+      </Section>
+    )}
   </>
 );
 
@@ -345,7 +353,11 @@ export const TeacherGuide = ({
               value={tab.value}
               variant="menu2"
               id={tabId(tab.value)}
-              aria-controls={panelId(tab.value)}
+              // Só o painel ativo é renderizado; as outras abas não têm
+              // painel no DOM para apontar.
+              aria-controls={
+                tab.value === activeTab ? panelId(tab.value) : undefined
+              }
               className="!text-sm !px-2 whitespace-nowrap"
             >
               {tab.label}

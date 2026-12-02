@@ -1,0 +1,277 @@
+import { act, render, screen, waitFor, within } from '@testing-library/react';
+import '@testing-library/jest-dom';
+import userEvent from '@testing-library/user-event';
+import type { BaseApiClient } from '../../types/api';
+import { AiAssistantProvider } from './AiAssistantProvider';
+import { AiAssistantButton, AiAssistantPanel } from './AiAssistantPanel';
+
+const USAGE = {
+  questionsUsed: 28,
+  questionsLimit: 100,
+  questionsRemaining: 72,
+  renewsAt: '2026-12-01T03:00:00.000Z',
+};
+
+const ANSWER = {
+  id: 'a-1',
+  content: '| Turma | Nota |\n|---|---|\n| 3º A | 2.0 |',
+  createdAt: '2026-11-29T12:35:00.000Z',
+  aiGenerated: true,
+  sources: [
+    {
+      tool: 'get_simulated_overview',
+      label: 'Simulados',
+      filtersLabel: 'Último ano',
+      dataUpdatedAt: '2026-11-20T12:00:00.000Z',
+    },
+  ],
+  actionPlanDraft: {
+    title: 'Reforço',
+    description: 'Revisar frações.',
+    origin: 'Assistente de IA',
+    suggestedDeadline: null,
+  },
+  insufficientData: false,
+  feedback: null,
+  actionPlanId: null,
+};
+
+/** An API client answering the assistant routes */
+function makeApi(overrides: Partial<Record<string, jest.Mock>> = {}) {
+  const api = {
+    get: jest.fn(async (url: string) => {
+      if (url === '/ai-assistant/usage/me') return { data: { data: USAGE } };
+      if (url === '/action-plans/assignees') return { data: { data: [] } };
+      if (url === '/ai-assistant/conversations') {
+        return {
+          data: {
+            data: {
+              conversations: [
+                {
+                  id: 'c-9',
+                  title: 'Conversa antiga',
+                  lastMessageAt: '2025-05-05T12:35:00Z',
+                },
+              ],
+            },
+          },
+        };
+      }
+      return {
+        data: {
+          data: {
+            messages: [
+              {
+                id: 'q-9',
+                role: 'user',
+                content: 'Pergunta antiga',
+                createdAt: '2025-05-05T12:35:00Z',
+              },
+              { ...ANSWER, id: 'a-9', role: 'model', feedback: 'helpful' },
+            ],
+          },
+        },
+      };
+    }),
+    post: jest.fn(async () => ({
+      data: {
+        data: {
+          conversationId: 'c-1',
+          question: {
+            id: 'q-1',
+            content: 'Como vai?',
+            createdAt: '2026-11-29T12:35:00.000Z',
+          },
+          answer: ANSWER,
+          usage: { ...USAGE, questionsUsed: 99, questionsRemaining: 1 },
+        },
+      },
+    })),
+    patch: jest.fn(async () => ({ data: {} })),
+    put: jest.fn(async () => ({ data: {} })),
+    delete: jest.fn(async () => ({ data: {} })),
+    ...overrides,
+  };
+  return api as unknown as BaseApiClient & typeof api;
+}
+
+const renderPanel = (api = makeApi()) => {
+  render(
+    <AiAssistantProvider apiClient={api}>
+      <AiAssistantButton />
+      <AiAssistantPanel userName="Ana Souza" isManager />
+    </AiAssistantProvider>
+  );
+  return api;
+};
+
+const open = async () =>
+  userEvent.click(screen.getByRole('button', { name: 'Assistente' }));
+
+describe('AiAssistantPanel (AE-3362)', () => {
+  it('opens from the button, which hides, and greets with the balance', async () => {
+    renderPanel();
+    await open();
+
+    expect(screen.queryByRole('button', { name: 'Assistente' })).toBeNull();
+    expect(
+      screen.getByText('Olá, Ana! Como posso ajudar?')
+    ).toBeInTheDocument();
+    expect(
+      await screen.findByText('Você tem 72 perguntas')
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText('Fechar assistente'));
+    expect(
+      screen.getByRole('button', { name: 'Assistente' })
+    ).toBeInTheDocument();
+  });
+
+  it('asks a suggestion and shows the answer with its strip, sources, rating and near-limit alert', async () => {
+    const api = renderPanel();
+    await open();
+
+    await userEvent.click(
+      screen.getByText(
+        'Quais escolas tiveram desempenho mais baixo no último simulado?'
+      )
+    );
+
+    expect(api.post).toHaveBeenCalledWith('/ai-assistant/messages', {
+      question:
+        'Quais escolas tiveram desempenho mais baixo no último simulado?',
+    });
+    expect(
+      await screen.findByText(
+        'Resposta gerada por IA. Revise as informações antes de usar.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByText('29 Novembro 2026 • 9:35')).toBeInTheDocument();
+    expect(
+      screen.getByText('Você tem mais 1 pergunta neste mês.')
+    ).toBeInTheDocument();
+
+    await userEvent.click(screen.getByText('Fontes e filtros usados'));
+    expect(screen.getByText('Simulados')).toBeInTheDocument();
+    expect(screen.getByText('Último ano')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByLabelText('Resposta útil'));
+    expect(api.patch).toHaveBeenCalledWith(
+      '/ai-assistant/messages/a-1/feedback',
+      { feedback: 'helpful' }
+    );
+    await userEvent.click(screen.getByLabelText('Resposta útil'));
+    expect(api.patch).toHaveBeenLastCalledWith(
+      '/ai-assistant/messages/a-1/feedback',
+      { feedback: null }
+    );
+  });
+
+  it('opens the plan form filled with the draft, without saving it', async () => {
+    const api = renderPanel();
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Como vai?{enter}'
+    );
+
+    const card = await screen.findByTestId('ai-assistant-plan-card');
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Criar plano de ação' })
+    );
+
+    expect(screen.getByDisplayValue('Reforço')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('Revisar frações.')).toBeInTheDocument();
+    expect(api.post).toHaveBeenCalledTimes(1);
+  });
+
+  it('blocks the input with the red alert when the limit is reached', async () => {
+    const error = Object.assign(new Error('429'), {
+      response: {
+        status: 429,
+        data: {
+          message: 'limite',
+          limit: 'USER_QUESTIONS',
+          renewsAt: '2026-12-01T03:00:00.000Z',
+        },
+      },
+    });
+    renderPanel(makeApi({ post: jest.fn().mockRejectedValue(error) }));
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    expect(
+      await screen.findByText(
+        'Você atingiu o limite de 100 perguntas. Renova em 1º de dezembro.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.getByLabelText('Mensagem para o assistente')).toBeDisabled();
+  });
+
+  it('shows the error state on 502, keeping the question', async () => {
+    const error = Object.assign(new Error('502'), {
+      response: { status: 502, data: { message: 'Instabilidade.' } },
+    });
+    renderPanel(makeApi({ post: jest.fn().mockRejectedValue(error) }));
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    expect(
+      await screen.findByText('Não foi possível gerar a resposta')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Oi')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Resposta útil')).toBeNull();
+  });
+
+  it('lists, searches, reopens and deletes conversations from the history', async () => {
+    jest.useFakeTimers({ advanceTimers: true });
+    const api = renderPanel();
+    await open();
+    await userEvent.click(screen.getByLabelText('Mostrar histórico'));
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    expect(await screen.findByText('Conversa antiga')).toBeInTheDocument();
+    expect(
+      await screen.findByTestId('ai-assistant-usage-card')
+    ).toHaveTextContent('Restam 72 perguntas neste mês.');
+
+    await userEvent.type(screen.getByLabelText('Buscar conversas'), 'antiga');
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+    expect(api.get).toHaveBeenCalledWith('/ai-assistant/conversations', {
+      params: { page: 1, limit: 50, search: 'antiga' },
+    });
+
+    await userEvent.click(screen.getByText('Conversa antiga'));
+    expect(await screen.findByText('Pergunta antiga')).toBeInTheDocument();
+    expect(screen.getByLabelText('Resposta útil')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+
+    await userEvent.click(
+      screen.getByLabelText('Opções da conversa Conversa antiga')
+    );
+    await userEvent.click(await screen.findByText('Apagar'));
+    await userEvent.click(
+      within(
+        (await screen.findByText('Apagar conversa?')).closest(
+          'dialog'
+        ) as HTMLElement
+      ).getByRole('button', { name: 'Apagar' })
+    );
+    await waitFor(() =>
+      expect(api.delete).toHaveBeenCalledWith('/ai-assistant/conversations/c-9')
+    );
+    jest.useRealTimers();
+  });
+});

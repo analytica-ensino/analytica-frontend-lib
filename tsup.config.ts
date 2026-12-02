@@ -220,6 +220,8 @@ export default defineConfig({
     'ActionPlans/origin/index':
       'src/components/ActionPlans/actionPlanOrigin.ts',
     'types/actionPlans/index': 'src/types/actionPlans.ts',
+    // The AI assistant panel of the teacher and the manager (AE-3362)
+    'AiAssistant/index': 'src/components/AiAssistant/index.ts',
     'SupportChatMessage/index':
       'src/components/SupportChat/SupportChatMessage.tsx',
     'SupportChatEvent/index': 'src/components/SupportChat/SupportChatEvent.tsx',
