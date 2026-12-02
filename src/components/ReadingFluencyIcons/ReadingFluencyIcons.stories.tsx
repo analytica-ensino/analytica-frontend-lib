@@ -11,6 +11,7 @@ import {
   MathCoverIconReadingFluency,
   NextIconReadingFluency,
   TicoVoiceIconReadingFluency,
+  VideosIconReadingFluency,
 } from '.';
 
 const items = [
@@ -30,6 +31,11 @@ const items = [
   {
     name: 'CloseIconReadingFluency',
     Icon: CloseIconReadingFluency,
+    dark: false,
+  },
+  {
+    name: 'VideosIconReadingFluency',
+    Icon: VideosIconReadingFluency,
     dark: false,
   },
 ] as const;

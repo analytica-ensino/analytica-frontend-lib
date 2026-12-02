@@ -13,6 +13,7 @@ import {
   MathCoverIconReadingFluency,
   NextIconReadingFluency,
   TicoVoiceIconReadingFluency,
+  VideosIconReadingFluency,
 } from './index';
 import type { ReadingFluencyIconProps } from './types';
 
@@ -33,6 +34,11 @@ const ICONS: Array<{
     name: 'MicIconReadingFluency',
     Icon: MicIconReadingFluency,
     defaultSize: 24,
+  },
+  {
+    name: 'VideosIconReadingFluency',
+    Icon: VideosIconReadingFluency,
+    defaultSize: 32,
   },
   {
     name: 'MicOffIconReadingFluency',

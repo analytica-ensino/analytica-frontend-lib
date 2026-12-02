@@ -822,6 +822,12 @@ export type { NoSearchResultProps } from './components/NoSearchResult/NoSearchRe
 export { default as EmptyState } from './components/EmptyState/EmptyState';
 export type { EmptyStateProps } from './components/EmptyState/EmptyState';
 export { default as VideoPlayer } from './components/VideoPlayer/VideoPlayer';
+export {
+  PapoleVideoPlayer,
+  formatPapoleTime,
+  PAPOLE_CONTROLS_HIDE_DELAY_MS,
+} from './components/PapoleVideoPlayer/PapoleVideoPlayer';
+export type { PapoleVideoPlayerProps } from './components/PapoleVideoPlayer/PapoleVideoPlayer';
 export { default as Whiteboard } from './components/Whiteboard/Whiteboard';
 export { default as DownloadButton } from './components/DownloadButton/DownloadButton';
 
@@ -1000,6 +1006,7 @@ export {
   MathCoverIconReadingFluency,
   NextIconReadingFluency,
   TicoVoiceIconReadingFluency,
+  VideosIconReadingFluency,
 } from './components/ReadingFluencyIcons';
 export type { ReadingFluencyIconProps } from './components/ReadingFluencyIcons';
 export { ModeToggleReadingFluency } from './components/ModeToggleReadingFluency/ModeToggleReadingFluency';
