@@ -27,6 +27,17 @@ jest.mock('./PapoleVideoDetails', () => ({
   ),
 }));
 
+// The progress page is PapoleProgressByStudent's, tested on its own.
+jest.mock('./PapoleProgressByStudent', () => ({
+  PapoleProgressByStudent: ({ onBack }: { onBack: () => void }) => (
+    <div data-testid="progress-page">
+      <button type="button" onClick={onBack}>
+        Voltar do progresso
+      </button>
+    </div>
+  ),
+}));
+
 const answer = (page: ReturnType<typeof buildLibraryPage>) => ({
   data: { message: 'ok', data: page },
 });
@@ -176,5 +187,29 @@ describe('PapoleVideoLibrary', () => {
     Reflect.deleteProperty(document, 'fullscreenElement');
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('opens the progress of every student over the library and goes back', async () => {
+    await renderLibrary(
+      jest.fn().mockResolvedValue(answer(buildLibraryPage(VIDEOS)))
+    );
+    const button = screen.getByRole('button', {
+      name: 'Progresso por estudante',
+    });
+    button.focus();
+
+    fireEvent.click(button);
+
+    const dialog = screen.getByRole('dialog', {
+      name: 'Progresso por estudante',
+    });
+    expect(within(dialog).getByTestId('progress-page')).toBeInTheDocument();
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Voltar do progresso' })
+    );
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
   });
 });

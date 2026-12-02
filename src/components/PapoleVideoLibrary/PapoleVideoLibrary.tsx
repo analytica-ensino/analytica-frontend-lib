@@ -1,3 +1,5 @@
+import { ChartDonutIcon } from '@phosphor-icons/react/dist/csr/ChartDonut';
+import Button from '../Button/Button';
 import Text from '../Text/Text';
 import TablePagination from '../Table/TablePagination';
 import { cn } from '../../utils/utils';
@@ -5,6 +7,7 @@ import type { BaseApiClient } from '../../types/api';
 import { PapoleVideoCard } from './PapoleVideoCard';
 import { PapoleVideoDetails } from './PapoleVideoDetails';
 import { PapoleVideoLibraryFilters } from './PapoleVideoLibraryFilters';
+import { PapoleProgressByStudent } from './PapoleProgressByStudent';
 import {
   PAPOLE_VIDEO_LIBRARY_PAGE_SIZE,
   videoCountLabel,
@@ -28,7 +31,9 @@ export interface PapoleVideoLibraryProps {
  * (AE-3382): the videos of the school years they see, filtered by collection,
  * experience field and BNCC code and searched, a page at a time. A video opens
  * over the whole screen with its player, its sheet and its Guia do
- * Professor; going back returns to the library as it was.
+ * Professor; going back returns to the library as it was. "Progresso por
+ * estudante" opens the same way, with every student and the videos they
+ * watched (AE-3384).
  */
 export const PapoleVideoLibrary = ({
   apiClient,
@@ -37,6 +42,7 @@ export const PapoleVideoLibrary = ({
   const filterState = usePapoleVideoLibraryFilters();
   const library = usePapoleVideoLibrary(apiClient, filterState.filters);
   const opened = useLibraryOverlay();
+  const progressPage = useLibraryOverlay();
 
   const ready = !library.loading && !library.error;
 
@@ -45,9 +51,18 @@ export const PapoleVideoLibrary = ({
       className={cn('flex w-full flex-col gap-4', className)}
       data-testid="papole-video-library"
     >
-      <Text as="h1" size="xl" weight="bold" className="text-text-950">
-        Biblioteca de vídeos
-      </Text>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Text as="h1" size="xl" weight="bold" className="text-text-950">
+          Biblioteca de vídeos
+        </Text>
+        <Button
+          size="small"
+          onClick={() => progressPage.open('students')}
+          iconLeft={<ChartDonutIcon size={18} />}
+        >
+          Progresso por estudante
+        </Button>
+      </div>
 
       <PapoleVideoLibraryFilters state={filterState} facets={library.facets} />
 
@@ -102,6 +117,21 @@ export const PapoleVideoLibrary = ({
             apiClient={apiClient}
             videoId={opened.openId}
             onBack={opened.close}
+            className="mx-auto max-w-[1150px] px-4 py-6"
+          />
+        </LibraryOverlay>
+      )}
+
+      {progressPage.openId && (
+        <LibraryOverlay
+          label="Progresso por estudante"
+          onClose={progressPage.close}
+          className="overflow-y-auto"
+          data-testid="papole-video-library-progress"
+        >
+          <PapoleProgressByStudent
+            apiClient={apiClient}
+            onBack={progressPage.close}
             className="mx-auto max-w-[1150px] px-4 py-6"
           />
         </LibraryOverlay>

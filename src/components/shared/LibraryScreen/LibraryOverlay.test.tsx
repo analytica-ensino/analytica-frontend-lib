@@ -89,4 +89,19 @@ describe('LibraryOverlay', () => {
     fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('leaves an Escape pressed in a modal over it to that modal', () => {
+    const onClose = jest.fn();
+    render(
+      <LibraryOverlay label="Vídeo da biblioteca" onClose={onClose}>
+        <dialog open aria-label="Progresso do vídeo">
+          <button type="button">Dentro do modal</button>
+        </dialog>
+      </LibraryOverlay>
+    );
+
+    fireEvent.keyDown(screen.getByText('Dentro do modal'), { key: 'Escape' });
+
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
