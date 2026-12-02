@@ -20,6 +20,10 @@ describe('TeacherGuide', () => {
 
     const panel = screen.getByRole('tabpanel');
     expect(tab).toHaveAttribute('aria-controls', panel.id);
+    // Só a aba ativa aponta para um painel, o único que existe no DOM.
+    for (const other of screen.getAllByRole('tab')) {
+      if (other !== tab) expect(other).not.toHaveAttribute('aria-controls');
+    }
     expect(panel).toHaveAttribute('aria-labelledby', tab.id);
     expect(
       screen.getByText('Objetivos de aprendizagem e desenvolvimento da BNCC')
@@ -60,6 +64,10 @@ describe('TeacherGuide', () => {
 
     fireEvent.click(getTab('Cena por cena'));
     expect(screen.getByText('Trecho')).toBeInTheDocument();
+    expect(getTab('Cena por cena')).toHaveAttribute(
+      'aria-controls',
+      screen.getByRole('tabpanel').id
+    );
     expect(screen.getByText('Padrão no ritmo')).toBeInTheDocument();
 
     fireEvent.click(getTab('Como usar em sala'));
@@ -69,11 +77,11 @@ describe('TeacherGuide', () => {
 
     fireEvent.click(getTab('Mediação'));
     expect(screen.getByText('Perguntas que ajudam')).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'A turma acelera e perde a ordem. Diminua o ritmo e fale junto: palma, pé, palma, pé.'
-      )
-    ).toBeInTheDocument();
+    const situation = screen.getByText('A turma acelera e perde a ordem.');
+    expect(situation.tagName).toBe('STRONG');
+    expect(situation.closest('li')).toHaveTextContent(
+      'A turma acelera e perde a ordem. Diminua o ritmo e fale junto: palma, pé, palma, pé.'
+    );
 
     fireEvent.click(getTab('Inclusão'));
     expect(screen.getByText('Acessibilidade e inclusão')).toBeInTheDocument();
