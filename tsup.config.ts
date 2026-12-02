@@ -209,6 +209,8 @@ export default defineConfig({
     'EbookReadingReport/index': 'src/components/EbookReadingReport/index.ts',
     // The "Biblioteca" of the teacher and the manager (AE-3327).
     'EbookLibrary/index': 'src/components/EbookLibrary/index.ts',
+    // The "Guia do professor" of a video of the video library (AE-3381).
+    'TeacherGuide/index': 'src/components/TeacherGuide/index.ts',
     // The "Planos de ação" of the teacher and the manager (AE-3366).
     'ActionPlans/index': 'src/components/ActionPlans/index.ts',
     // What the reports need to offer "Criar plano" without the whole area
