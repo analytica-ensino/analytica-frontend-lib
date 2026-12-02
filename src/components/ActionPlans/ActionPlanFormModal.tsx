@@ -15,7 +15,10 @@ import {
   type ActionPlanOrigin,
   type UpdateActionPlanData,
 } from '../../types/actionPlans';
-import { todayInSaoPaulo } from './actionPlans.utils';
+import {
+  ACTION_PLAN_TOAST_POSITION,
+  todayInSaoPaulo,
+} from './actionPlans.utils';
 import { ActionPlanOriginBox } from './ActionPlanOriginBox';
 import {
   changeActionPlanResponsible,
@@ -193,7 +196,11 @@ export const ActionPlanFormModal = (
     try {
       if (plan) {
         const saved = await saveEdit(plan);
-        addToast({ title: 'Plano de ação atualizado', action: 'success' });
+        addToast({
+          title: 'Plano de ação atualizado',
+          action: 'success',
+          position: ACTION_PLAN_TOAST_POSITION,
+        });
         onSaved(saved);
       } else {
         const created = await createActionPlan(apiClient, {
@@ -209,6 +216,7 @@ export const ActionPlanFormModal = (
           title: 'Plano de ação criado!',
           description: 'Acesse a área de planos de ação para visualizar',
           action: 'success',
+          position: ACTION_PLAN_TOAST_POSITION,
         });
         onSaved(created);
       }
@@ -219,6 +227,7 @@ export const ActionPlanFormModal = (
           : 'Não foi possível criar o plano',
         description: getApiErrorMessage(error),
         action: 'warning',
+        position: ACTION_PLAN_TOAST_POSITION,
       });
     } finally {
       setSaving(false);

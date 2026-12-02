@@ -168,7 +168,11 @@ describe('ActionPlanList', () => {
     expect(onOpenPlan).not.toHaveBeenCalled();
     await waitFor(() => expect(listCalls()).toHaveLength(2));
     expect(useToastStore.getState().toasts[0]).toEqual(
-      expect.objectContaining({ title: 'Plano cancelado', action: 'success' })
+      expect.objectContaining({
+        title: 'Plano cancelado',
+        action: 'success',
+        position: 'top-center',
+      })
     );
   });
 
@@ -205,6 +209,7 @@ describe('ActionPlanList', () => {
         expect.objectContaining({
           title: 'Não foi possível cancelar o plano',
           description: 'Só quem criou o plano pode cancelá-lo',
+          position: 'top-center',
         })
       )
     );

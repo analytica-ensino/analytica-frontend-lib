@@ -174,7 +174,10 @@ describe('ActionPlanDetail', () => {
       ).toHaveLength(2)
     );
     expect(useToastStore.getState().toasts[0]).toEqual(
-      expect.objectContaining({ title: 'Status alterado' })
+      expect.objectContaining({
+        title: 'Status alterado',
+        position: 'top-center',
+      })
     );
   });
 
@@ -230,6 +233,7 @@ describe('ActionPlanDetail', () => {
         expect.objectContaining({
           title: 'Não foi possível alterar o status',
           description: 'Plano de ação não encontrado',
+          position: 'top-center',
         })
       )
     );

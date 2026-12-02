@@ -18,6 +18,13 @@ export const ACTION_PLAN_STATUS_LABELS: Record<ActionPlanStatus, string> = {
   [ACTION_PLAN_STATUS.CANCELED]: 'Cancelado',
 };
 
+/**
+ * Where the action plan toasts show: fixed at the top center, as in the
+ * Figma. The Toast's own default is not positioned, so it rendered where the
+ * app mounts the Toaster, at the end of the page and out of view (AE-3385).
+ */
+export const ACTION_PLAN_TOAST_POSITION = 'top-center' as const;
+
 /** Badge color of each status. */
 export const ACTION_PLAN_STATUS_BADGE_ACTIONS = {
   [ACTION_PLAN_STATUS.NOT_STARTED]: 'muted',
