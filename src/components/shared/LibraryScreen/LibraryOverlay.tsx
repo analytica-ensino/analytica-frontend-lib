@@ -53,7 +53,8 @@ export interface LibraryOverlayProps {
  * The layer an item of a staff library screen opens in, over the whole
  * screen: it takes the focus, holds the page's scroll while open and closes
  * on Escape. An Escape pressed in fullscreen (a player) only leaves the
- * fullscreen.
+ * fullscreen, and one pressed in a modal opened over it (a `<dialog>`) only
+ * closes that modal.
  */
 export const LibraryOverlay = ({
   label,
@@ -81,7 +82,10 @@ export const LibraryOverlay = ({
       aria-label={label}
       tabIndex={-1}
       onKeyDown={(event) => {
-        if (event.key === 'Escape' && !document.fullscreenElement) onClose();
+        if (event.key !== 'Escape' || document.fullscreenElement) return;
+        // The Modal is rendered inside the overlay, so its Escape bubbles here
+        if ((event.target as Element).closest('dialog')) return;
+        onClose();
       }}
       className={cn(
         'fixed inset-0 z-50 bg-background focus:outline-none',

@@ -17,6 +17,24 @@ jest.mock('../VideoPlayer/VideoPlayer', () => ({
   },
 }));
 
+// The progress modal is tested on its own: here it only shows it is open.
+jest.mock('./PapoleVideoProgressModal', () => ({
+  PapoleVideoProgressModal: ({
+    video,
+    onClose,
+  }: {
+    video: { id: string };
+    onClose: () => void;
+  }) => (
+    <div data-testid="progress-modal">
+      <span>Progresso de {video.id}</span>
+      <button type="button" onClick={onClose}>
+        Fechar progresso
+      </button>
+    </div>
+  ),
+}));
+
 const lastPlayerProps = () =>
   mockPlayer.mock.calls[mockPlayer.mock.calls.length - 1][0];
 
@@ -175,5 +193,24 @@ describe('PapoleVideoDetails', () => {
         screen.getByRole('heading', { name: 'Mistura de cores' })
       ).toBeInTheDocument()
     );
+  });
+
+  it("opens and closes the video's progress", async () => {
+    renderDetails(
+      jest.fn().mockResolvedValue({ data: { data: buildVideoDetail() } })
+    );
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Progresso do vídeo' })
+    );
+
+    expect(screen.getByText('Progresso de v-1')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Modo sala' })
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fechar progresso' }));
+
+    expect(screen.queryByTestId('progress-modal')).not.toBeInTheDocument();
   });
 });

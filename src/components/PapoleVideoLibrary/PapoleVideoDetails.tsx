@@ -1,5 +1,6 @@
 import { Component, useState, type ReactNode } from 'react';
 import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
+import { ChartDonutIcon } from '@phosphor-icons/react/dist/csr/ChartDonut';
 import { ClockIcon } from '@phosphor-icons/react/dist/csr/Clock';
 import { FilmStripIcon } from '@phosphor-icons/react/dist/csr/FilmStrip';
 import { InfoIcon } from '@phosphor-icons/react/dist/csr/Info';
@@ -15,6 +16,7 @@ import { cn } from '../../utils/utils';
 import type { BaseApiClient } from '../../types/api';
 import type { PapoleVideoDetail } from '../../types/papoleVideos';
 import { usePapoleVideoDetail } from './usePapoleVideoDetail';
+import { PapoleVideoProgressModal } from './PapoleVideoProgressModal';
 import {
   formatVideoDuration,
   videoAgeGroupLabel,
@@ -111,7 +113,8 @@ const VideoSheet = ({ video }: { readonly video: PapoleVideoDetail }) => (
  * A video of the library, for the teacher or the manager (AE-3382): the
  * player, which records nothing, the video's sheet and its Guia do
  * Professor. Picking a scene's time in the guide plays the video from there,
- * and "Modo sala" puts the video in fullscreen to project it to the class.
+ * "Modo sala" puts the video in fullscreen to project it to the class, and
+ * "Progresso do vídeo" shows how the students watched it (AE-3384).
  */
 export const PapoleVideoDetails = ({
   apiClient,
@@ -125,6 +128,7 @@ export const PapoleVideoDetails = ({
   );
   const [seekRequest, setSeekRequest] = useState<VideoSeekRequest>();
   const [fullscreenRequest, setFullscreenRequest] = useState(0);
+  const [progressOpen, setProgressOpen] = useState(false);
 
   const header = (
     <header className="flex flex-wrap items-start gap-3">
@@ -145,13 +149,23 @@ export const PapoleVideoDetails = ({
         )}
       </div>
       {video && (
-        <Button
-          size="small"
-          onClick={() => setFullscreenRequest((value) => value + 1)}
-          iconLeft={<ProjectorScreenIcon size={18} />}
-        >
-          Modo sala
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            size="small"
+            variant="outline"
+            onClick={() => setFullscreenRequest((value) => value + 1)}
+            iconLeft={<ProjectorScreenIcon size={18} />}
+          >
+            Modo sala
+          </Button>
+          <Button
+            size="small"
+            onClick={() => setProgressOpen(true)}
+            iconLeft={<ChartDonutIcon size={18} />}
+          >
+            Progresso do vídeo
+          </Button>
+        </div>
       )}
     </header>
   );
@@ -225,6 +239,14 @@ export const PapoleVideoDetails = ({
     >
       {header}
       {content}
+      {video && progressOpen && (
+        <PapoleVideoProgressModal
+          apiClient={apiClient}
+          video={video}
+          isOpen
+          onClose={() => setProgressOpen(false)}
+        />
+      )}
     </div>
   );
 };
