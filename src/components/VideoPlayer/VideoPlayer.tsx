@@ -86,6 +86,18 @@ export interface VideoEndControls {
 }
 
 /**
+ * A request to play from a given moment, e.g. a scene picked in a Teacher
+ * Guide. Each request is applied once, when its `id` changes, so the same
+ * second can be asked for again with a new id.
+ */
+export interface VideoSeekRequest {
+  /** Where to play from, in seconds */
+  seconds: number;
+  /** Tells one request from the next */
+  id: number;
+}
+
+/**
  * VideoPlayer component props interface
  */
 interface VideoPlayerProps {
@@ -179,6 +191,14 @@ interface VideoPlayerProps {
    * institution's `lessonPictureInPicture` here.
    */
   allowPictureInPicture?: boolean;
+  /** Moves the video to a moment and plays from there (see `VideoSeekRequest`) */
+  seekRequest?: VideoSeekRequest;
+  /**
+   * Goes fullscreen and plays, each time the number changes, e.g. a "Modo
+   * sala" button that projects the video to the class. Already in fullscreen,
+   * it only plays.
+   */
+  fullscreenRequest?: number;
 }
 
 const SPACE_ACTIVATED_SELECTOR = [
@@ -610,6 +630,8 @@ const VideoPlayer = ({
   onDownloadError,
   pauseOnBackground = true,
   allowPictureInPicture = false,
+  seekRequest,
+  fullscreenRequest,
 }: VideoPlayerProps) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   // Read when hls.js starts loading: by then the resume getter is set below.
@@ -1250,6 +1272,41 @@ const VideoPlayer = ({
       document.exitFullscreen().catch(() => {});
     }
   }, [isFullscreen, isSafariIOS]);
+
+  // The requests already applied. The ones the player mounts with count as
+  // applied: a request is something that happens after the player is on screen.
+  const appliedSeekIdRef = useRef(seekRequest?.id);
+  const appliedFullscreenRef = useRef(fullscreenRequest);
+
+  /**
+   * Applies a new seek request: plays from the asked second
+   */
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!seekRequest || !video || seekRequest.id === appliedSeekIdRef.current) {
+      return;
+    }
+    appliedSeekIdRef.current = seekRequest.id;
+    handleSeek(seekRequest.seconds);
+    if (video.paused) video.play()?.catch(() => {});
+  }, [seekRequest, handleSeek]);
+
+  /**
+   * Applies a new fullscreen request: fullscreen, playing
+   */
+  useEffect(() => {
+    const video = videoRef.current;
+    if (
+      fullscreenRequest === undefined ||
+      !video ||
+      fullscreenRequest === appliedFullscreenRef.current
+    ) {
+      return;
+    }
+    appliedFullscreenRef.current = fullscreenRequest;
+    if (!isFullscreen) toggleFullscreen();
+    if (video.paused) video.play()?.catch(() => {});
+  }, [fullscreenRequest, isFullscreen, toggleFullscreen]);
 
   /**
    * Handle playback speed change

@@ -1,4 +1,3 @@
-import { useEffect, useRef, useState } from 'react';
 import Text from '../Text/Text';
 import TablePagination from '../Table/TablePagination';
 import { cn } from '../../utils/utils';
@@ -13,6 +12,10 @@ import {
   useEbookLibrary,
 } from '../EbookAttachment/useEbookLibrary';
 import { useEbookLibraryFilters } from '../EbookAttachment/useEbookLibraryFilters';
+import {
+  LibraryOverlay,
+  useLibraryOverlay,
+} from '../shared/LibraryScreen/LibraryOverlay';
 
 export interface EbookLibraryProps {
   /** The host's API client */
@@ -34,25 +37,7 @@ export const EbookLibrary = ({
 }: Readonly<EbookLibraryProps>) => {
   const filterState = useEbookLibraryFilters();
   const library = useEbookLibrary(apiClient, filterState.filters);
-  const [previewId, setPreviewId] = useState<string | null>(null);
-  const openerRef = useRef<HTMLElement | null>(null);
-  const overlayRef = useRef<HTMLDivElement>(null);
-
-  const closePreview = () => {
-    setPreviewId(null);
-    // Back to the card the book was opened from
-    requestAnimationFrame(() => openerRef.current?.focus());
-  };
-
-  useEffect(() => {
-    if (!previewId) return;
-    overlayRef.current?.focus();
-    const { overflow } = document.body.style;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      document.body.style.overflow = overflow;
-    };
-  }, [previewId]);
+  const preview = useLibraryOverlay();
 
   const ready = !library.loading && !library.error;
 
@@ -87,10 +72,7 @@ export const EbookLibrary = ({
           <EbookShelfCard
             key={item.id}
             ebook={item}
-            onOpen={() => {
-              openerRef.current = document.activeElement as HTMLElement | null;
-              setPreviewId(item.id);
-            }}
+            onOpen={() => preview.open(item.id)}
           />
         ))}
       </EbookShelf>
@@ -106,26 +88,20 @@ export const EbookLibrary = ({
         />
       )}
 
-      {previewId && (
-        <div
-          ref={overlayRef}
-          role="dialog"
-          aria-modal="true"
-          aria-label="Prévia do livro"
-          tabIndex={-1}
-          onKeyDown={(event) => {
-            if (event.key === 'Escape') closePreview();
-          }}
-          className="fixed inset-0 z-50 flex flex-col bg-background focus:outline-none"
+      {preview.openId && (
+        <LibraryOverlay
+          label="Prévia do livro"
+          onClose={preview.close}
+          className="flex flex-col"
           data-testid="ebook-library-preview"
         >
           <EbookPreview
             apiClient={apiClient}
-            ebookId={previewId}
-            onBack={closePreview}
+            ebookId={preview.openId}
+            onBack={preview.close}
             className="h-full"
           />
-        </div>
+        </LibraryOverlay>
       )}
     </div>
   );
