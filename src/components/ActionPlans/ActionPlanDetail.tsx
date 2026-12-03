@@ -30,8 +30,11 @@ export interface ActionPlanDetailProps {
   isManager: boolean;
   /** Back to the list, on the tab the plan was opened from */
   onBack: () => void;
-  /** Opens the screen the plan came from ("Ver origem") */
-  onOpenOrigin?: (link: string) => void;
+  /**
+   * Opens the screen the plan came from ("Ver origem"), with the plan, so the
+   * app offers a way back to it from there (AE-3386)
+   */
+  onOpenOrigin?: (link: string, plan: ActionPlan) => void;
   /** Whether this app has the screen of an origin link (AE-3367) */
   canOpenOrigin?: (link: string) => boolean;
   className?: string;
@@ -93,6 +96,11 @@ export const ActionPlanDetail = ({
   const { plan, history, loading, notFound, error, setPlan, reloadHistory } =
     useActionPlan(apiClient, planId);
   const [editing, setEditing] = useState<'status' | 'plan' | null>(null);
+
+  const openOrigin =
+    onOpenOrigin && plan
+      ? (link: string) => onOpenOrigin(link, plan)
+      : undefined;
 
   const handleSaved = (saved: ActionPlan) => {
     setPlan(saved);
@@ -169,7 +177,7 @@ export const ActionPlanDetail = ({
             </Text>
             <ActionPlanOriginBox
               origin={plan.origin}
-              onOpenOrigin={onOpenOrigin}
+              onOpenOrigin={openOrigin}
               canOpenOrigin={canOpenOrigin}
             />
           </div>
@@ -232,7 +240,7 @@ export const ActionPlanDetail = ({
           apiClient={apiClient}
           plan={plan}
           isManager={isManager}
-          onOpenOrigin={onOpenOrigin}
+          onOpenOrigin={openOrigin}
           canOpenOrigin={canOpenOrigin}
           onClose={() => setEditing(null)}
           onSaved={handleSaved}

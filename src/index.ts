@@ -127,6 +127,7 @@ export type {
   AppHeaderUser,
   AppHeaderSessionInfo,
   AppHeaderNotifications,
+  AppHeaderBackButton,
 } from './components/AppHeader/AppHeader';
 export { AppLayout } from './components/AppLayout/AppLayout';
 export type {

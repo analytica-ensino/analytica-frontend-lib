@@ -1,6 +1,6 @@
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
-import { AppHeader, AppHeaderProps } from './AppHeader';
+import { AppHeader, AppHeaderProps, backButtonText } from './AppHeader';
 import { DeviceType, useMobile } from '../../hooks/useMobile';
 import {
   NotificationEntityStatus,
@@ -438,5 +438,42 @@ describe('AppHeader', () => {
     expect(section).toHaveClass('shrink-0');
     // A gap on the row guarantees the logo never touches the tutorial pill.
     expect(logo.parentElement).toHaveClass('gap-3');
+  });
+
+  describe('back button (AE-3386)', () => {
+    it('shows in place of the logo and goes back', () => {
+      const onClick = jest.fn();
+      render(
+        <AppHeader
+          {...baseProps({
+            backButton: { label: 'Reforço de matemática', onClick },
+          })}
+        />
+      );
+
+      expect(screen.queryByAltText('Logo')).not.toBeInTheDocument();
+      const button = screen.getByRole('button', {
+        name: 'Voltar para Reforço de matemática',
+      });
+      expect(button).toHaveTextContent('Reforço de mate…');
+      expect(button).toHaveAttribute('title', 'Reforço de matemática');
+
+      fireEvent.click(button);
+      expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('is not there by default', () => {
+      render(<AppHeader {...baseProps()} />);
+      expect(screen.queryByTestId('app-header-back')).not.toBeInTheDocument();
+    });
+
+    it('cuts the label to 15 characters', () => {
+      expect(backButtonText('Leitura')).toBe('Leitura');
+      expect(backButtonText('  Plano de leitura  ')).toBe('Plano de leitur…');
+      expect(backButtonText('Exatamente 15ch')).toBe('Exatamente 15ch');
+      // No space left before the ellipsis
+      expect(backButtonText('Reforço de 1º ano')).toBe('Reforço de 1º a…');
+      expect(backButtonText('Plano da turma B')).toBe('Plano da turma…');
+    });
   });
 });

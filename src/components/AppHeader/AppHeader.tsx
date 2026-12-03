@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useCallback, useEffect, useState } from 'react';
+import { CaretLeftIcon } from '@phosphor-icons/react/dist/csr/CaretLeft';
 import { CaretRightIcon } from '@phosphor-icons/react/dist/csr/CaretRight';
 import { UserIcon as UserPhosphorIcon } from '@phosphor-icons/react/dist/csr/User';
 
@@ -65,6 +66,34 @@ export interface AppHeaderTutorial {
 }
 
 /**
+ * A way back to the screen the person came from, shown in place of the logo:
+ * e.g. the action plan whose origin report they opened (AE-3386). The
+ * consumer decides when it shows and where it goes.
+ */
+export interface AppHeaderBackButton {
+  /** What the button goes back to, e.g. the plan's title. Cut to 15 characters. */
+  label: string;
+  onClick: () => void;
+}
+
+/** The most characters the back button shows, as in the Figma. */
+export const APP_HEADER_BACK_LABEL_MAX = 15;
+
+/**
+ * The back button's text: cut to {@link APP_HEADER_BACK_LABEL_MAX}
+ * characters, with an ellipsis when cut.
+ *
+ * @param label - The full label
+ * @returns e.g. "Reforço de fraç…"
+ */
+export const backButtonText = (label: string): string => {
+  const trimmed = label.trim();
+  return trimmed.length > APP_HEADER_BACK_LABEL_MAX
+    ? `${trimmed.slice(0, APP_HEADER_BACK_LABEL_MAX).trimEnd()}…`
+    : trimmed;
+};
+
+/**
  * Notifications data + callbacks the AppHeader forwards to NotificationCard.
  * Built by the consumer (usually via `createNotificationsHook(api)`).
  */
@@ -96,6 +125,8 @@ export interface AppHeaderProps {
   notifications: AppHeaderNotifications;
   /** Tutorial pill button shown before the notifications bell. */
   tutorial?: AppHeaderTutorial;
+  /** Back button shown in place of the logo while given. */
+  backButton?: AppHeaderBackButton;
   /** Show the calendar widget in the header. */
   showCalendar?: boolean;
   /** Content rendered inside the calendar (dropdown on tablet/desktop, modal on mobile). */
@@ -144,8 +175,8 @@ const DEFAULT_EMPTY_DESCRIPTION =
 /**
  * Application header shared across the analytica frontends.
  *
- * Renders the institution logo, optional calendar dropdown (mobile/tablet),
- * notifications center and a profile menu. Width is constrained by
+ * Renders the institution logo (or a back button in its place), optional
+ * calendar dropdown (mobile/tablet), notifications center and a profile menu. Width is constrained by
  * `<PageContainer>` so it always aligns with the rest of the page content.
  */
 export const AppHeader = ({
@@ -153,6 +184,7 @@ export const AppHeader = ({
   sessionInfo,
   notifications,
   tutorial,
+  backButton,
   showCalendar = false,
   calendarContent,
   calendarOpen,
@@ -267,11 +299,33 @@ export const AppHeader = ({
               would otherwise block flex-shrink and push the actions off-screen
               on narrow viewports. `object-left` keeps it left-aligned as it
               scales down. The actions never shrink. */}
-          <BrandingLogo
-            variant="main"
-            alt="Logo"
-            className={`${logoHeight} object-contain object-left min-w-0 shrink`}
-          />
+          {backButton ? (
+            <button
+              type="button"
+              data-testid="app-header-back"
+              onClick={backButton.onClick}
+              aria-label={`Voltar para ${backButton.label.trim()}`}
+              title={backButton.label.trim()}
+              // Same colors as the tutorial button: `primary` is the
+              // foreground of `primary-800` in every theme.
+              className={`flex min-w-0 items-center gap-2 rounded-full border border-primary text-primary font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tutorialPadding}`}
+            >
+              <CaretLeftIcon
+                size={16}
+                aria-hidden="true"
+                className="shrink-0"
+              />
+              <span className="truncate">
+                {backButtonText(backButton.label)}
+              </span>
+            </button>
+          ) : (
+            <BrandingLogo
+              variant="main"
+              alt="Logo"
+              className={`${logoHeight} object-contain object-left min-w-0 shrink`}
+            />
+          )}
           <section
             className={`flex flex-row items-center shrink-0 ${sectionGap}`}
           >
