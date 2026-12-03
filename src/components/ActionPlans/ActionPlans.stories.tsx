@@ -18,11 +18,25 @@ const SCHOOLS = [
   { id: 'school-a', name: 'Escola Estadual Professor João da Silva' },
   { id: 'school-b', name: 'Colégio Estadual Monteiro Lobato' },
 ];
+const NRE = { id: 'group-a', name: 'NRE Curitiba' };
 const PEOPLE = [
   { userInstitutionId: 'ui-me', name: 'Ana Maria' },
   { userInstitutionId: 'ui-carlos', name: 'Carlos Almeida' },
   { userInstitutionId: 'ui-elisha', name: 'Elisha Souza' },
 ];
+/** Who the picker offers: the managers who see the plan's data (AE-3387) */
+const ASSIGNEES = [
+  { ...PEOPLE[0], profile: 'GENERAL_MANAGER', school: null },
+  { ...PEOPLE[1], profile: 'REGIONAL_MANAGER', school: null },
+  { ...PEOPLE[2], profile: 'UNIT_MANAGER', school: SCHOOLS[0] },
+];
+
+/** Plans of a school, of an NRE and of the whole network (AE-3387) */
+const reachOf = (index: number) => {
+  if (index % 4 === 2) return { school: null, schoolGroup: NRE };
+  if (index % 4 === 3) return { school: null, schoolGroup: null };
+  return { school: SCHOOLS[index % 2], schoolGroup: null };
+};
 const STATUSES: ActionPlanStatus[] = [
   'NOT_STARTED',
   'IN_PROGRESS',
@@ -39,7 +53,7 @@ const makePlans = (): ActionPlan[] =>
     status: STATUSES[index % 4],
     deadline: `2026-${String((index % 12) + 1).padStart(2, '0')}-12`,
     late: index % 4 < 2 && index < 6,
-    school: SCHOOLS[index % 2],
+    ...reachOf(index),
     responsible: PEOPLE[index % 3],
     createdBy: index % 2 ? PEOPLE[1] : PEOPLE[0],
     completedAt: null,
@@ -97,7 +111,7 @@ const useFakeApi = (empty = false): BaseApiClient =>
         if (url === '/action-plans/filter-options') {
           return wrap<T>({ schools: SCHOOLS, responsibles: PEOPLE });
         }
-        if (url === '/action-plans/assignees') return wrap<T>(PEOPLE);
+        if (url === '/action-plans/assignees') return wrap<T>(ASSIGNEES);
         if (url.endsWith('/history')) return wrap<T>(HISTORY);
         if (url === '/action-plans') {
           const params = config?.params ?? {};

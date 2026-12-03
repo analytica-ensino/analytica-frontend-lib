@@ -29,6 +29,7 @@ import {
   EMPTY_ACTION_PLAN_FILTERS,
   filtersToParams,
   formatShortDate,
+  getActionPlanPlaceName,
   todayInSaoPaulo,
   type ActionPlanFilters,
   ACTION_PLAN_TOAST_POSITION,
@@ -79,7 +80,7 @@ const toRow = (plan: ActionPlanSummary): ActionPlanRow => ({
   title: plan.title,
   deadline: plan.deadline,
   late: plan.late,
-  school: plan.school.name,
+  school: getActionPlanPlaceName(plan),
   responsible: plan.responsible?.name ?? '—',
   status: plan.status,
 });

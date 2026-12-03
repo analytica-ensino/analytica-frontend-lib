@@ -12,7 +12,7 @@ import {
   type ActionPlan,
   type ActionPlanPerson,
 } from '../../types/actionPlans';
-import { formatFullDate } from './actionPlans.utils';
+import { formatFullDate, getActionPlanPlaceName } from './actionPlans.utils';
 import { ActionPlanLateBadge, ActionPlanStatusBadge } from './ActionPlanBadges';
 import { ActionPlanOriginBox } from './ActionPlanOriginBox';
 import { ActionPlanHistory } from './ActionPlanHistory';
@@ -213,7 +213,7 @@ export const ActionPlanDetail = ({
             <Info label="Responsável">
               <Person person={plan.responsible} />
             </Info>
-            <Info label="Escola">{plan.school.name}</Info>
+            <Info label="Escola">{getActionPlanPlaceName(plan)}</Info>
             <Info label="Criado por">
               <Person person={plan.createdBy} />
             </Info>

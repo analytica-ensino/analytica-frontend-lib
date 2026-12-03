@@ -265,22 +265,24 @@ export interface ActionPlanAssigneesQuery {
   /** Off, nothing is asked */
   enabled: boolean;
   /**
-   * The plan's school. Left out, the API answers the teachers and unit
-   * managers of the caller's schools, each with their school (AE-3367).
+   * The school or the NRE the plan's data covers, never both. With neither,
+   * the API takes the caller's whole scope (AE-3387).
    */
   schoolId?: string;
+  schoolGroupId?: string;
 }
 
 /**
- * Who may be the responsible of a plan, searched by name.
+ * Who may be the responsible of a plan, searched by name: the managers who
+ * see the plan's data (AE-3387).
  *
  * @param apiClient - The host's API client
- * @param query - Whether to ask, and the plan's school when there is one
+ * @param query - Whether to ask, and the plan's school or NRE
  * @returns The people, the loading state and `search`
  */
 export const useActionPlanAssignees = (
   apiClient: BaseApiClient,
-  { enabled, schoolId }: ActionPlanAssigneesQuery
+  { enabled, schoolId, schoolGroupId }: ActionPlanAssigneesQuery
 ) => {
   const [assignees, setAssignees] = useState<ActionPlanAssignee[]>([]);
   const [loading, setLoading] = useState(false);
@@ -296,6 +298,7 @@ export const useActionPlanAssignees = (
         {
           params: {
             ...(schoolId && { schoolId }),
+            ...(schoolGroupId && { schoolGroupId }),
             ...(query.trim() && { search: query.trim() }),
           },
         }
@@ -312,7 +315,7 @@ export const useActionPlanAssignees = (
     return () => {
       active = false;
     };
-  }, [apiClient, enabled, schoolId, query]);
+  }, [apiClient, enabled, schoolId, schoolGroupId, query]);
 
   return { assignees, loading, search: setQuery };
 };

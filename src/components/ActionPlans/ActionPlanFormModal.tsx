@@ -8,11 +8,13 @@ import DateTimeInput from '../DateTimeInput/DateTimeInput';
 import SearchSelect from '../SearchSelect/SearchSelect';
 import useToastStore from '../Toast/utils/ToastStore';
 import { getApiErrorMessage } from '../../utils/apiErrorMessage';
+import { useProfileLabels } from '../../hooks/useProfileLabels';
 import type { BaseApiClient } from '../../types/api';
 import {
   ACTION_PLAN_LIMITS,
   type ActionPlan,
   type ActionPlanOrigin,
+  type ActionPlanPerson,
   type UpdateActionPlanData,
 } from '../../types/actionPlans';
 import {
@@ -30,8 +32,9 @@ import {
 interface ActionPlanFormModalBaseProps {
   apiClient: BaseApiClient;
   /**
-   * A manager picks the responsible among who reaches the plan's school; a
-   * teacher is always the responsible, so the field is not shown.
+   * A manager picks the responsible among the managers who see the plan's
+   * data, or leaves it to themself; a teacher is always the responsible, so
+   * the field is not shown.
    */
   isManager: boolean;
   onClose: () => void;
@@ -51,14 +54,17 @@ interface EditProps extends ActionPlanFormModalBaseProps {
 
 /**
  * Creating a plan from a report or the assistant (AE-3367): the origin is
- * the snapshot of that screen. Without `schoolId` the plan takes the
- * responsible's school: a teacher is the responsible, and a manager picks
- * them among the teachers and unit managers of their schools.
+ * the snapshot of that screen. `schoolId` or `schoolGroupId`, never both,
+ * say how far the origin's data goes (AE-3387); with neither, a manager's
+ * plan covers their whole scope and a teacher's goes to their school.
  */
 interface CreateProps extends ActionPlanFormModalBaseProps {
   mode: 'create';
   origin: ActionPlanOrigin;
+  /** The school the origin's data covers */
   schoolId?: string;
+  /** The NRE the origin's data covers, when it covers a whole NRE */
+  schoolGroupId?: string;
   /** The title the form starts with, which the person may change */
   suggestedTitle?: string;
   /** The description the form starts with (an assistant draft, AE-3362) */
@@ -71,9 +77,69 @@ export type ActionPlanFormModalProps = EditProps | CreateProps;
 
 interface FormErrors {
   title?: string;
-  responsible?: string;
   deadline?: string;
 }
+
+interface ResponsibleFieldProps {
+  apiClient: BaseApiClient;
+  schoolId?: string;
+  schoolGroupId?: string;
+  /** The plan's responsible today, kept selectable */
+  current: ActionPlanPerson | null;
+  value: string;
+  onChange: (userInstitutionId: string) => void;
+}
+
+/**
+ * A manager's "Responsável": the managers who see the plan's data, each
+ * with their profile in the institution's nomenclatura (AE-3387).
+ */
+const ResponsibleField = ({
+  apiClient,
+  schoolId,
+  schoolGroupId,
+  current,
+  value,
+  onChange,
+}: Readonly<ResponsibleFieldProps>) => {
+  const assignees = useActionPlanAssignees(apiClient, {
+    enabled: true,
+    schoolId,
+    schoolGroupId,
+  });
+  const { getProfileLabel } = useProfileLabels({ apiClient });
+
+  // The current responsible stays selectable even outside the first page
+  const options = useMemo(() => {
+    const people = assignees.assignees.map((person) => ({
+      value: person.userInstitutionId,
+      label: `${person.name} · ${getProfileLabel(person.profile)}`,
+    }));
+    if (current && !people.some((o) => o.value === current.userInstitutionId)) {
+      people.unshift({
+        value: current.userInstitutionId,
+        label: current.name,
+      });
+    }
+    return people;
+  }, [assignees.assignees, current, getProfileLabel]);
+
+  return (
+    <SearchSelect
+      label="Responsável"
+      placeholder="Selecione o responsável"
+      searchPlaceholder="Buscar pelo nome"
+      options={options}
+      value={value}
+      onValueChange={onChange}
+      onSearch={assignees.search}
+      loading={assignees.loading}
+      filterLocally={false}
+      variant="rounded"
+      emptyText="Ninguém encontrado"
+    />
+  );
+};
 
 /**
  * The plan form, for "Criar plano de ação" and "Editar plano de ação":
@@ -94,7 +160,9 @@ export const ActionPlanFormModal = (
   const plan = props.mode === 'edit' ? props.plan : null;
   const origin = props.mode === 'edit' ? props.plan.origin : props.origin;
   const schoolId =
-    props.mode === 'edit' ? props.plan.school.id : props.schoolId;
+    props.mode === 'edit' ? props.plan.school?.id : props.schoolId;
+  const schoolGroupId =
+    props.mode === 'edit' ? props.plan.schoolGroup?.id : props.schoolGroupId;
 
   const addToast = useToastStore((state) => state.addToast);
   const [title, setTitle] = useState(
@@ -116,42 +184,9 @@ export const ActionPlanFormModal = (
   const [errors, setErrors] = useState<FormErrors>({});
   const [saving, setSaving] = useState(false);
 
-  // With no school in view the manager picks the person, and the plan goes
-  // to that person's school, so the picker names it and must be filled
-  const schoolFromResponsible = isManager && !schoolId;
-  const assignees = useActionPlanAssignees(apiClient, {
-    enabled: isManager,
-    schoolId,
-  });
-
-  // The current responsible stays selectable even outside the first page
-  const responsibleOptions = useMemo(() => {
-    const options = assignees.assignees.map((person) => ({
-      value: person.userInstitutionId,
-      label:
-        schoolFromResponsible && person.school
-          ? `${person.name} · ${person.school.name}`
-          : person.name,
-    }));
-    const current = plan?.responsible;
-    if (
-      current &&
-      !options.some((o) => o.value === current.userInstitutionId)
-    ) {
-      options.unshift({
-        value: current.userInstitutionId,
-        label: current.name,
-      });
-    }
-    return options;
-  }, [assignees.assignees, plan?.responsible, schoolFromResponsible]);
-
   const validate = (): FormErrors => {
     const found: FormErrors = {};
     if (!title.trim()) found.title = 'Informe o título do plano';
-    if (schoolFromResponsible && !responsibleId) {
-      found.responsible = 'Escolha o responsável';
-    }
     if (!deadline) {
       found.deadline = 'Informe o prazo';
     } else if (deadline !== plan?.deadline && deadline < todayInSaoPaulo()) {
@@ -211,6 +246,7 @@ export const ActionPlanFormModal = (
           ...(isManager &&
             responsibleId && { responsibleUserInstitutionId: responsibleId }),
           ...(schoolId && { schoolId }),
+          ...(schoolGroupId && { schoolGroupId }),
         });
         addToast({
           title: 'Plano de ação criado!',
@@ -276,19 +312,13 @@ export const ActionPlanFormModal = (
           onChange={(event) => setDescription(event.target.value)}
         />
         {isManager && (
-          <SearchSelect
-            label="Responsável"
-            placeholder="Selecione o responsável"
-            searchPlaceholder="Buscar pelo nome"
-            options={responsibleOptions}
+          <ResponsibleField
+            apiClient={apiClient}
+            schoolId={schoolId}
+            schoolGroupId={schoolGroupId}
+            current={plan?.responsible ?? null}
             value={responsibleId}
-            onValueChange={setResponsibleId}
-            onSearch={assignees.search}
-            loading={assignees.loading}
-            filterLocally={false}
-            variant="rounded"
-            emptyText="Ninguém encontrado"
-            errorMessage={errors.responsible}
+            onChange={setResponsibleId}
           />
         )}
         <DateTimeInput

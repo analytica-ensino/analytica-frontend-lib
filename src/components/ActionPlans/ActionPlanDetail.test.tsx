@@ -27,8 +27,18 @@ const HISTORY = [
 ];
 
 const ASSIGNEES = [
-  { userInstitutionId: 'ui-teacher', name: 'Ana Souza', profile: 'TEACHER' },
-  { userInstitutionId: 'ui-other', name: 'Bia Lima', profile: 'TEACHER' },
+  {
+    userInstitutionId: 'ui-director',
+    name: 'Carla Dias',
+    profile: 'UNIT_MANAGER',
+    school: { id: 'school-a', name: 'Escola Estadual João da Silva' },
+  },
+  {
+    userInstitutionId: 'ui-other',
+    name: 'Bia Lima',
+    profile: 'REGIONAL_MANAGER',
+    school: null,
+  },
 ];
 
 const setup = (
@@ -291,13 +301,38 @@ describe('ActionPlanDetail', () => {
       })
     );
     fireEvent.click(screen.getByRole('button', { name: 'Responsável' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Bia Lima' }));
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Bia Lima · Gestor Regional' })
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
 
     expect(api.patch).toHaveBeenCalledTimes(1);
     expect(api.patch).toHaveBeenCalledWith('/action-plans/plan-1/responsible', {
       responsibleUserInstitutionId: 'ui-other',
     });
+  });
+
+  it("shows an NRE plan's NRE and asks for the NRE's managers", async () => {
+    const { api } = setup(
+      { school: null, schoolGroup: { id: 'group-a', name: 'NRE Curitiba' } },
+      { userInstitutionId: 'ui-manager', isManager: true }
+    );
+
+    expect(await screen.findByText('NRE Curitiba')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Editar plano de ação' })
+    );
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
+        params: { schoolGroupId: 'group-a' },
+      })
+    );
+  });
+
+  it('shows a plan of the whole network as of all schools', async () => {
+    setup({ school: null, schoolGroup: null });
+
+    expect(await screen.findByText('Todas as escolas')).toBeInTheDocument();
   });
 
   it('refuses an empty title and a deadline before today', async () => {

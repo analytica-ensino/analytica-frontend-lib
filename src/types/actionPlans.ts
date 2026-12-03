@@ -104,6 +104,12 @@ export interface ActionPlanSchool {
   name: string;
 }
 
+/** The NRE (school group) of a plan that covers a whole NRE (AE-3387). */
+export interface ActionPlanSchoolGroup {
+  id: string;
+  name: string;
+}
+
 /** Snapshot of the screen a plan was created from. Never changes. */
 export interface ActionPlanOrigin {
   type: string;
@@ -129,7 +135,12 @@ export interface ActionPlanSummary {
   deadline: string;
   /** Past the deadline (São Paulo) and still open; computed by the backend */
   late: boolean;
-  school: ActionPlanSchool;
+  /**
+   * How far the plan reaches (AE-3387): one school, one NRE or, with
+   * neither, the whole network. Never both.
+   */
+  school: ActionPlanSchool | null;
+  schoolGroup: ActionPlanSchoolGroup | null;
   /** Null once the enrollment no longer exists */
   responsible: ActionPlanPerson | null;
   createdBy: ActionPlanPerson | null;
@@ -161,14 +172,15 @@ export interface ActionPlanEvent {
   createdAt: string | null;
 }
 
-/** Someone who may be the responsible of a plan of the school. */
+/**
+ * Someone who may be the responsible of a plan: a manager who sees the
+ * plan's data (AE-3387), or the teacher themself.
+ */
 export interface ActionPlanAssignee extends ActionPlanPerson {
+  /** One of PROFILE_ROLES */
   profile: string;
-  /**
-   * The school the plan goes to with them: the one asked for or, asked
-   * without one, theirs (AE-3367)
-   */
-  school?: ActionPlanSchool;
+  /** Their own school; null for regional and general managers */
+  school?: ActionPlanSchool | null;
 }
 
 /** Options of the "Filtros" modal: what the tab's plans hold. */
@@ -208,8 +220,13 @@ export interface CreateActionPlanData {
   origin: ActionPlanOrigin;
   /** The caller when left out */
   responsibleUserInstitutionId?: string;
-  /** The responsible's school when left out */
+  /**
+   * The school or the NRE the plan's data covers, never both (AE-3387).
+   * With neither, a manager's plan covers their whole scope and a teacher's
+   * goes to their school.
+   */
   schoolId?: string;
+  schoolGroupId?: string;
 }
 
 /** Body of `PATCH /action-plans/:id`. */

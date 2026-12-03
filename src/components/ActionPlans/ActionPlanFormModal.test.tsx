@@ -4,12 +4,33 @@ import userEvent from '@testing-library/user-event';
 import { ActionPlanFormModal } from './ActionPlanFormModal';
 import { addDays, todayInSaoPaulo } from './actionPlans.utils';
 import useToastStore from '../Toast/utils/ToastStore';
+import { useAppStore } from '../../store/appStore';
 import { apiError, fakeApi, fullPlan } from '../../testing/actionPlanDoubles';
 
 const ORIGIN = fullPlan().origin;
 
 const ASSIGNEES = [
-  { userInstitutionId: 'ui-teacher', name: 'Ana Souza', profile: 'TEACHER' },
+  {
+    userInstitutionId: 'ui-director',
+    name: 'Ana Souza',
+    profile: 'UNIT_MANAGER',
+    school: { id: 'school-a', name: 'Escola Estadual João da Silva' },
+  },
+];
+
+const NRE_MANAGERS = [
+  {
+    userInstitutionId: 'ui-general',
+    name: 'Bruno Costa',
+    profile: 'GENERAL_MANAGER',
+    school: null,
+  },
+  {
+    userInstitutionId: 'ui-regional',
+    name: 'Carla Dias',
+    profile: 'REGIONAL_MANAGER',
+    school: null,
+  },
 ];
 
 describe('ActionPlanFormModal (create)', () => {
@@ -19,6 +40,7 @@ describe('ActionPlanFormModal (create)', () => {
 
   beforeEach(() => {
     useToastStore.setState({ toasts: [] });
+    useAppStore.setState({ institutionId: null });
   });
 
   const fill = async (deadline: string) => {
@@ -92,7 +114,11 @@ describe('ActionPlanFormModal (create)', () => {
 
     await fill(deadline);
     fireEvent.click(screen.getByRole('button', { name: 'Responsável' }));
-    fireEvent.click(await screen.findByRole('option', { name: 'Ana Souza' }));
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'Ana Souza · Gestor de Unidade',
+      })
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
 
     expect(api.post).toHaveBeenCalledWith('/action-plans', {
@@ -100,20 +126,86 @@ describe('ActionPlanFormModal (create)', () => {
       description: 'Com o 6º ano',
       deadline,
       origin: ORIGIN,
-      responsibleUserInstitutionId: 'ui-teacher',
+      responsibleUserInstitutionId: 'ui-director',
       schoolId: 'school-a',
     });
   });
 
-  it("lets a manager with no school in view pick the person, and the plan takes that person's school", async () => {
-    const api = fakeApi({
-      '/action-plans/assignees': [
-        {
-          ...ASSIGNEES[0],
-          school: { id: 'school-b', name: 'Escola Estadual do Centro' },
-        },
-      ],
+  it("creates a manager's plan for an NRE, offering the managers who see it", async () => {
+    const api = fakeApi({ '/action-plans/assignees': NRE_MANAGERS });
+    const deadline = todayInSaoPaulo();
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ORIGIN}
+        schoolGroupId="group-a"
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    await fill(deadline);
+    fireEvent.click(screen.getByRole('button', { name: 'Responsável' }));
+    expect(
+      await screen.findByRole('option', { name: 'Bruno Costa · Gestor Geral' })
+    ).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Carla Dias · Gestor Regional' })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+
+    expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
+      params: { schoolGroupId: 'group-a' },
     });
+    expect(api.post).toHaveBeenCalledWith('/action-plans', {
+      title: 'Reforçar frações',
+      description: 'Com o 6º ano',
+      deadline,
+      origin: ORIGIN,
+      responsibleUserInstitutionId: 'ui-regional',
+      schoolGroupId: 'group-a',
+    });
+  });
+
+  it("names each profile with the institution's nomenclatura", async () => {
+    useAppStore.setState({ institutionId: 'inst-1' });
+    const api = fakeApi({
+      '/action-plans/assignees': ASSIGNEES,
+      '/featureFlags/institution/inst-1/page/PROFILE_LABELS': {
+        featureFlags: { version: { UNIT_MANAGER: 'Diretor(a)' } },
+      },
+    });
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ORIGIN}
+        schoolId="school-a"
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(
+        '/featureFlags/institution/inst-1/page/PROFILE_LABELS'
+      )
+    );
+    // The picker opens once the first people arrive
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Responsável' })).toBeEnabled()
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Responsável' }));
+    expect(
+      await screen.findByRole('option', { name: 'Ana Souza · Diretor(a)' })
+    ).toBeInTheDocument();
+  });
+
+  it("creates a manager's plan for their whole scope with no school or NRE, as its responsible when no one is picked", async () => {
+    const api = fakeApi({ '/action-plans/assignees': NRE_MANAGERS });
     const deadline = todayInSaoPaulo();
     render(
       <ActionPlanFormModal
@@ -128,16 +220,6 @@ describe('ActionPlanFormModal (create)', () => {
 
     await fill(deadline);
     await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
-    expect(screen.getByText('Escolha o responsável')).toBeInTheDocument();
-    expect(api.post).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Responsável' }));
-    fireEvent.click(
-      await screen.findByRole('option', {
-        name: 'Ana Souza · Escola Estadual do Centro',
-      })
-    );
-    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
 
     expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
       params: {},
@@ -147,7 +229,6 @@ describe('ActionPlanFormModal (create)', () => {
       description: 'Com o 6º ano',
       deadline,
       origin: ORIGIN,
-      responsibleUserInstitutionId: 'ui-teacher',
     });
   });
 

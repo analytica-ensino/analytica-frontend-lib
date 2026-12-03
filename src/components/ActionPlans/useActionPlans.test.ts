@@ -54,13 +54,13 @@ describe('action plan hooks', () => {
     expect(result.current.assignees).toEqual([]);
   });
 
-  it("asks for the caller's schools without a school", async () => {
+  it("asks for the caller's whole scope without a school or an NRE", async () => {
     const people = [
       {
-        userInstitutionId: 'ui-teacher',
-        name: 'Ana Souza',
-        profile: 'TEACHER',
-        school: { id: 'school-b', name: 'Escola B' },
+        userInstitutionId: 'ui-general',
+        name: 'Carla Lima',
+        profile: 'GENERAL_MANAGER',
+        school: null,
       },
     ];
     const api = fakeApi({ '/action-plans/assignees': people });
@@ -72,6 +72,19 @@ describe('action plan hooks', () => {
     await waitFor(() => expect(result.current.assignees).toEqual(people));
     expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
       params: {},
+    });
+  });
+
+  it("asks for the NRE's managers on a plan of an NRE", async () => {
+    const api = fakeApi({ '/action-plans/assignees': [] });
+
+    const { result } = renderHook(() =>
+      useActionPlanAssignees(api, { enabled: true, schoolGroupId: 'group-a' })
+    );
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
+      params: { schoolGroupId: 'group-a' },
     });
   });
 });
