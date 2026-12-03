@@ -15,6 +15,12 @@ export interface ChatbotInputProps {
   disabled?: boolean;
   placeholder?: string;
   className?: string;
+  /** Height of the empty field, in pixels */
+  minHeight?: number;
+  /** Weight of the send icon; filled by default */
+  sendIconWeight?: 'fill' | 'regular';
+  /** Extra classes of the send button */
+  sendButtonClassName?: string;
 }
 
 /**
@@ -29,6 +35,9 @@ export default function ChatbotInput({
   disabled = false,
   placeholder = 'Pergunte ao assistente...',
   className,
+  minHeight = MIN_HEIGHT,
+  sendIconWeight = 'fill',
+  sendButtonClassName,
 }: Readonly<ChatbotInputProps>) {
   const [value, setValue] = useState('');
 
@@ -76,7 +85,7 @@ export default function ChatbotInput({
           placeholder={placeholder}
           disabled={disabled}
           autoResize
-          minHeight={MIN_HEIGHT}
+          minHeight={minHeight}
           aria-label="Mensagem para o assistente"
           className="w-full"
           style={{ maxHeight: MAX_HEIGHT, overflowY: 'auto' }}
@@ -111,10 +120,15 @@ export default function ChatbotInput({
           'bg-primary-500 text-white transition-colors',
           'hover:bg-primary-600',
           'data-[disabled=true]:bg-background-200 data-[disabled=true]:text-text-500 data-[disabled=true]:cursor-not-allowed',
-          'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300'
+          'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300',
+          sendButtonClassName
         )}
       >
-        <PaperPlaneTiltIcon size={20} weight="fill" aria-hidden="true" />
+        <PaperPlaneTiltIcon
+          size={20}
+          weight={sendIconWeight}
+          aria-hidden="true"
+        />
       </Button>
     </div>
   );

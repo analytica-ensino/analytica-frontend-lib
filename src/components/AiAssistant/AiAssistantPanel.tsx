@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import {
   DotsThreeVerticalIcon,
   ListIcon,
+  MagnifyingGlassIcon,
   SparkleIcon,
   TrashIcon,
   XIcon,
@@ -94,6 +95,17 @@ export const AiAssistantPanel = ({
   useEffect(() => {
     bottomRef.current?.scrollIntoView?.({ block: 'end' });
   }, [messageCount, isSending]);
+
+  const isOpen = assistant?.isOpen ?? false;
+  // Widgets outside this tree (the support bubble) read it to get out of the way
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const root = document.documentElement;
+    root.dataset.aiAssistant = 'open';
+    return () => {
+      delete root.dataset.aiAssistant;
+    };
+  }, [isOpen]);
 
   if (!assistant?.isOpen) return null;
   const {
@@ -197,135 +209,149 @@ export const AiAssistantPanel = ({
       aria-label="Assistente de IA"
       data-testid="ai-assistant-panel"
       className={cn(
-        'z-40 flex flex-col overflow-hidden bg-background-50 shadow-soft-shadow-3',
         // Docked beside the page on large screens; over it on small ones
-        'fixed inset-0 lg:static lg:inset-auto lg:h-full lg:shrink-0',
-        showHistory
-          ? 'lg:w-[1151px] lg:max-w-[70vw]'
-          : 'lg:w-[747px] lg:max-w-[55vw]',
+        'fixed inset-0 z-40 lg:relative lg:inset-auto lg:h-full lg:shrink-0',
+        'lg:w-[747px] lg:max-w-[55vw]',
         className
       )}
     >
-      <div className="flex items-center justify-between gap-2 bg-primary-700 px-4 py-3">
-        <div className="flex items-center gap-2">
+      <div
+        className={cn(
+          'absolute inset-0 flex flex-col overflow-hidden bg-secondary-50 shadow-soft-shadow-3',
+          // The history opens over the page instead of squeezing it
+          showHistory && 'lg:left-auto lg:w-[1151px] lg:max-w-[85vw]'
+        )}
+      >
+        <div className="flex items-center h-[70px] shrink-0 justify-between gap-2 bg-primary-600 px-4">
+          <div className="flex items-center gap-2">
+            <IconButton
+              size="sm"
+              aria-label={
+                showHistory ? 'Ocultar histórico' : 'Mostrar histórico'
+              }
+              aria-expanded={showHistory}
+              onClick={assistant.toggleHistory}
+              icon={<ListIcon size={24} />}
+              className={HEADER_ICON_BUTTON_CLASSES}
+            />
+            <Text size="md" weight="bold" className="text-white">
+              Assistente de IA
+            </Text>
+          </div>
           <IconButton
             size="sm"
-            aria-label={showHistory ? 'Ocultar histórico' : 'Mostrar histórico'}
-            aria-expanded={showHistory}
-            onClick={assistant.toggleHistory}
-            icon={<ListIcon size={20} />}
+            aria-label="Fechar assistente"
+            onClick={assistant.close}
+            icon={<XIcon size={24} />}
             className={HEADER_ICON_BUTTON_CLASSES}
           />
-          <Text size="md" weight="bold" className="text-white">
-            Assistente de IA
-          </Text>
         </div>
-        <IconButton
-          size="sm"
-          aria-label="Fechar assistente"
-          onClick={assistant.close}
-          icon={<XIcon size={20} />}
-          className={HEADER_ICON_BUTTON_CLASSES}
-        />
-      </div>
 
-      <div className="flex min-h-0 flex-1">
-        {showHistory && (
-          <div className="flex w-[404px] max-w-[45%] shrink-0 flex-col border-r border-border-100 bg-background">
-            <ChatbotConversationList
-              conversations={assistant.conversations.map((c) => ({
-                ...c,
-                createdAt: c.lastMessageAt,
-              }))}
-              activeConversationId={conversationId}
-              isLoading={assistant.isLoadingConversations}
-              onSelect={(id) => assistant.openConversation(id)}
-              onDelete={setToDelete}
-              onStartNew={assistant.startNewConversation}
-              newConversationVariant="outline"
-              listTitle="Conversas"
-              formatItemDate={(value) => formatAiAssistantDate(String(value))}
-              searchSlot={
-                <Input
-                  variant="rounded"
-                  type="search"
-                  placeholder="Buscar"
-                  aria-label="Buscar conversas"
-                  value={assistant.search}
-                  onChange={(event) => assistant.setSearch(event.target.value)}
-                />
-              }
-              renderItemActions={(conversation) => (
-                <DropdownMenu>
-                  <DropdownMenuTrigger
-                    aria-label={`Opções da conversa ${conversation.title ?? ''}`.trim()}
-                    className="rounded-md p-1 text-text-700 hover:bg-background-100"
-                  >
-                    <DotsThreeVerticalIcon size={18} aria-hidden />
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem
-                      iconLeft={<TrashIcon size={16} />}
-                      onClick={() => setToDelete(conversation.id)}
+        <div className="flex min-h-0 flex-1">
+          {showHistory && (
+            <div className="flex w-[404px] max-w-[45%] shrink-0 flex-col border-r border-border-100 bg-background p-3">
+              <ChatbotConversationList
+                className="border-r-0"
+                conversations={assistant.conversations.map((c) => ({
+                  ...c,
+                  createdAt: c.lastMessageAt,
+                }))}
+                activeConversationId={conversationId}
+                isLoading={assistant.isLoadingConversations}
+                onSelect={(id) => assistant.openConversation(id)}
+                onDelete={setToDelete}
+                onStartNew={assistant.startNewConversation}
+                newConversationVariant="outline"
+                listTitle="Conversas"
+                formatItemDate={(value) => formatAiAssistantDate(String(value))}
+                searchSlot={
+                  <Input
+                    variant="rounded"
+                    type="search"
+                    iconRight={<MagnifyingGlassIcon aria-hidden />}
+                    placeholder="Buscar"
+                    aria-label="Buscar conversas"
+                    value={assistant.search}
+                    onChange={(event) =>
+                      assistant.setSearch(event.target.value)
+                    }
+                  />
+                }
+                renderItemActions={(conversation) => (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger
+                      aria-label={`Opções da conversa ${conversation.title ?? ''}`.trim()}
+                      className="rounded-md p-1 text-text-700 hover:bg-background-100"
                     >
-                      Apagar
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-              footerSlot={usage && <AiAssistantUsageCard usage={usage} />}
-            />
-          </div>
-        )}
-
-        <div className="flex min-w-0 flex-1 flex-col">
-          <div
-            aria-live="polite"
-            aria-relevant="additions"
-            className="flex-1 overflow-y-auto p-6"
-          >
-            {messages.length === 0 && !assistant.isLoadingConversation ? (
-              <AiAssistantWelcome
-                firstName={getFirstName(userName)}
-                usage={usage}
-                suggestions={suggestions}
-                disabled={blocked || isSending}
-                onSuggestion={(question) => assistant.send(question)}
-              />
-            ) : (
-              <div className="flex flex-col gap-6">
-                {messages.map((message) =>
-                  message.role === AI_ASSISTANT_ROLE.USER ? (
-                    <AiAssistantQuestion key={message.id} message={message} />
-                  ) : (
-                    <AiAssistantAnswer
-                      key={message.id}
-                      message={message}
-                      onRate={(feedback) =>
-                        assistant.rate(message.id, feedback)
-                      }
-                      onOpenActionPlan={openPlan}
-                    />
-                  )
+                      <DotsThreeVerticalIcon size={18} aria-hidden />
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem
+                        iconLeft={<TrashIcon size={16} />}
+                        onClick={() => setToDelete(conversation.id)}
+                      >
+                        Apagar
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 )}
-                {isSending && <AiAssistantLoading />}
-              </div>
-            )}
-            <div ref={bottomRef} />
-          </div>
-          <div className="flex flex-col gap-2 border-t border-border-100 bg-background px-4 pt-3">
-            {alert && (
-              <AiAssistantLimitAlert
-                tone={alert.tone}
-                message={alert.message}
+                footerSlot={usage && <AiAssistantUsageCard usage={usage} />}
               />
-            )}
-            <ChatbotInput
-              onSend={(text) => assistant.send(text)}
-              disabled={blocked || isSending}
-              placeholder="Pergunte sobre dados e resultados..."
-              className="border-t-0 px-0"
-            />
+            </div>
+          )}
+
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div
+              aria-live="polite"
+              aria-relevant="additions"
+              className="flex-1 overflow-y-auto p-6"
+            >
+              {messages.length === 0 && !assistant.isLoadingConversation ? (
+                <AiAssistantWelcome
+                  firstName={getFirstName(userName)}
+                  usage={usage}
+                  suggestions={suggestions}
+                  disabled={blocked || isSending}
+                  onSuggestion={(question) => assistant.send(question)}
+                />
+              ) : (
+                <div className="flex flex-col gap-6">
+                  {messages.map((message) =>
+                    message.role === AI_ASSISTANT_ROLE.USER ? (
+                      <AiAssistantQuestion key={message.id} message={message} />
+                    ) : (
+                      <AiAssistantAnswer
+                        key={message.id}
+                        message={message}
+                        onRate={(feedback) =>
+                          assistant.rate(message.id, feedback)
+                        }
+                        onOpenActionPlan={openPlan}
+                      />
+                    )
+                  )}
+                  {isSending && <AiAssistantLoading />}
+                </div>
+              )}
+              <div ref={bottomRef} />
+            </div>
+            <div className="flex flex-col gap-2 border-t border-border-100 bg-background px-4 pt-3">
+              {alert && (
+                <AiAssistantLimitAlert
+                  tone={alert.tone}
+                  message={alert.message}
+                />
+              )}
+              <ChatbotInput
+                onSend={(text) => assistant.send(text)}
+                disabled={blocked || isSending}
+                placeholder="Pergunte sobre dados e resultados..."
+                className="border-t-0 px-0"
+                minHeight={93}
+                sendIconWeight="regular"
+                sendButtonClassName="h-11 w-11 bg-primary-950 hover:bg-primary-900"
+              />
+            </div>
           </div>
         </div>
       </div>

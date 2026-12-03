@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 
 import { MenuItem, MenuOverflow } from '../Menu/Menu';
 import { PageContainer } from '../PageContainer/PageContainer';
+import { cn } from '../../utils/utils';
 
 export interface AppLayoutMenuItem {
   /** Unique value used to compute `activeMenuValue` and dispatch clicks. */
@@ -113,7 +114,13 @@ export const AppLayout = ({
         </MenuOverflow>
       </nav>
       <main className="md:[height:calc(100dvh-120px)] md:overflow-auto w-full">
-        <PageContainer innerClassName={contentMaxWidth}>
+        <PageContainer
+          innerClassName={cn(
+            contentMaxWidth,
+            // Beside an open panel the content needs its own side margin
+            asideSlot && 'group-has-[>aside]/app-layout:lg:px-5'
+          )}
+        >
           {children}
         </PageContainer>
       </main>
@@ -123,7 +130,7 @@ export const AppLayout = ({
 
   if (!asideSlot) return layout;
   return (
-    <div className="flex h-[100dvh] w-screen overflow-hidden">
+    <div className="group/app-layout relative flex h-[100dvh] w-screen overflow-hidden">
       {layout}
       {asideSlot}
     </div>

@@ -255,7 +255,7 @@ export const AppHeader = ({
   return (
     <header
       data-component="AppHeader"
-      className="bg-primary-800 w-full h-[70px] flex justify-center items-center"
+      className="bg-primary-800 w-full h-[70px] shrink-0 flex justify-center items-center"
     >
       <PageContainer
         className="pb-0 justify-center"

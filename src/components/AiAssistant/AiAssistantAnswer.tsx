@@ -35,18 +35,19 @@ export interface AiAssistantAnswerProps {
  * renderer's `prose` has no typography plugin behind it, so this is spelled out.
  */
 const ANSWER_CONTENT_CLASSES = cn(
-  'text-sm text-text-950',
+  'overflow-x-auto text-md text-text-950',
   '[&_p]:my-3 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:my-3 [&_ol]:list-decimal [&_ol]:pl-5',
   '[&_table]:my-3 [&_table]:w-full [&_table]:border-separate [&_table]:border-spacing-0',
-  '[&_table]:overflow-hidden [&_table]:rounded-xl [&_table]:border [&_table]:border-border-100',
-  '[&_th]:bg-background-100 [&_th]:px-3 [&_th]:py-3 [&_th]:text-left [&_th]:font-bold',
-  '[&_td]:border-t [&_td]:border-border-100 [&_td]:bg-background [&_td]:px-3 [&_td]:py-3'
+  '[&_table]:overflow-hidden [&_table]:rounded-xl [&_table]:border [&_table]:border-border-200',
+  '[&_th]:bg-background-100 [&_th]:px-2 [&_th]:py-3.5 [&_th]:text-left [&_th]:font-bold [&_th]:text-text-800',
+  '[&_td]:border-t [&_td]:border-border-200 [&_td]:bg-background [&_td]:px-2 [&_td]:py-3.5 [&_td]:text-text-800',
+  '[&_hr]:my-4 [&_hr]:border-border-200'
 );
 
 /** The fixed strip of every answer */
 export const AiGeneratedBanner = () => (
-  <div className="flex items-center gap-2 rounded-lg bg-primary-50 px-3 py-2">
-    <SparkleIcon size={20} className="shrink-0 text-primary-700" aria-hidden />
+  <div className="flex items-center gap-2 rounded-xl bg-info-50 p-2">
+    <SparkleIcon size={24} className="shrink-0 text-primary-600" aria-hidden />
     <Text size="sm" className="text-text-900">
       Resposta gerada por IA. Revise as informações antes de usar.
     </Text>
@@ -245,7 +246,7 @@ export const AiAssistantAnswer = ({
   }
 
   return (
-    <div className="flex flex-col gap-4" data-testid="ai-assistant-answer">
+    <div className="flex flex-col gap-6" data-testid="ai-assistant-answer">
       <AiGeneratedBanner />
       {message.insufficientData ? (
         <StateNotice
@@ -259,7 +260,7 @@ export const AiAssistantAnswer = ({
         />
       )}
       <ActionPlanCard message={message} onOpen={onOpenActionPlan} />
-      <hr className="border-border-100" />
+      <hr className="border-border-200" />
       <SourcesAccordion message={message} />
       {onRate && <Feedback value={message.feedback} onRate={onRate} />}
     </div>

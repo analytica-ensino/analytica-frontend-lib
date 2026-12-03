@@ -393,6 +393,8 @@ const SupportChatWidgetContent = ({
     <div
       className={cn(
         'fixed bottom-4 z-50 flex flex-col gap-3',
+        // The closed bubble would cover the AI assistant's send button
+        !isOpen && '[html[data-ai-assistant=open]_&]:hidden',
         left ? 'left-4 items-start' : 'right-4 items-end'
       )}
     >
