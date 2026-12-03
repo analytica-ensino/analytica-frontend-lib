@@ -5,8 +5,8 @@ import {
   ExamIcon,
   FileTextIcon,
   InfoIcon,
-  SparkleIcon,
 } from '@phosphor-icons/react';
+import { AiAssistantIllustration } from '../../assets/icons/AiAssistantIllustration';
 import Badge from '../Badge/Badge';
 import Button from '../Button/Button';
 import ProgressBar from '../ProgressBar/ProgressBar';
@@ -39,9 +39,9 @@ const TONE_BAR = {
 } as const;
 
 const TONE_TEXT = {
-  positive: 'text-success-700',
-  warning: 'text-warning-700',
-  error: 'text-error-700',
+  positive: 'text-success-500',
+  warning: 'text-warning-500',
+  error: 'text-error-500',
 } as const;
 
 /** The person's question, on the right, with its date */
@@ -51,12 +51,12 @@ export const AiAssistantQuestion = ({
   message: AiAssistantMessage;
 }) => (
   <div className="flex flex-col items-end gap-1">
-    <div className="max-w-[85%] rounded-2xl bg-background-100 px-4 py-3">
-      <Text size="sm" className="whitespace-pre-wrap break-words text-text-950">
+    <div className="max-w-[85%] rounded-2xl rounded-br-none bg-background-100 p-3">
+      <Text size="md" className="whitespace-pre-wrap break-words text-text-950">
         {message.content}
       </Text>
     </div>
-    <Text size="2xs" className="text-text-500">
+    <Text size="2xs" className="text-text-600">
       {formatAiAssistantDate(message.createdAt)}
     </Text>
   </div>
@@ -119,11 +119,9 @@ export const AiAssistantWelcome = ({
   onSuggestion: (question: string) => void;
 }) => (
   <div className="flex h-full flex-col justify-between gap-6">
-    <div className="relative flex flex-col gap-4 rounded-2xl bg-primary-50 p-6">
+    <div className="relative flex flex-col gap-4 rounded-xl bg-info-50 p-6">
       <div className="flex items-start justify-between gap-2">
-        <div className="flex h-16 w-16 items-center justify-center rounded-full bg-background/60">
-          <SparkleIcon size={36} className="text-primary-700" aria-hidden />
-        </div>
+        <AiAssistantIllustration />
         {usage && <AiAssistantUsageBadge usage={usage} />}
       </div>
       <Text as="h2" size="2xl" weight="bold" className="text-text-950">
@@ -146,17 +144,26 @@ export const AiAssistantWelcome = ({
             disabled={disabled}
             onClick={() => onSuggestion(question)}
             className={cn(
-              'flex flex-col items-start justify-between gap-3 rounded-xl bg-background-100 p-4 text-left',
-              'hover:bg-background-200 disabled:cursor-not-allowed disabled:opacity-60',
+              'flex flex-col items-start gap-3 rounded-xl bg-background-50 p-4 text-left',
+              'hover:bg-background-100 disabled:cursor-not-allowed disabled:opacity-60',
               index === 0 && 'sm:row-span-2'
             )}
           >
             <Icon size={20} className="text-primary-600" aria-hidden />
-            <span className="flex w-full items-end justify-between gap-2">
+            <span
+              className={cn(
+                'flex w-full flex-1 justify-between gap-2',
+                index === 0 ? 'flex-col' : 'items-end'
+              )}
+            >
               <Text size="sm" weight="bold" className="text-text-950">
                 {question}
               </Text>
-              <CaretRightIcon size={18} className="shrink-0" aria-hidden />
+              <CaretRightIcon
+                size={18}
+                className="shrink-0 self-end"
+                aria-hidden
+              />
             </span>
           </Button>
         );

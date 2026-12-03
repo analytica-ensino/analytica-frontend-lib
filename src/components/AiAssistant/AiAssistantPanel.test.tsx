@@ -109,6 +109,18 @@ const open = async () =>
   userEvent.click(screen.getByRole('button', { name: 'Assistente' }));
 
 describe('AiAssistantPanel (AE-3362)', () => {
+  it('marks the page while open, for the support bubble to get out of the way', async () => {
+    renderPanel();
+    expect(document.documentElement.dataset.aiAssistant).toBeUndefined();
+    await open();
+    expect(document.documentElement.dataset.aiAssistant).toBe('open');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Fechar assistente' })
+    );
+    expect(document.documentElement.dataset.aiAssistant).toBeUndefined();
+  });
+
   it('opens from the button, which hides, and greets with the balance', async () => {
     renderPanel();
     await open();
