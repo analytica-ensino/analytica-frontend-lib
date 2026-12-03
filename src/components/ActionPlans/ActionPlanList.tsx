@@ -31,6 +31,7 @@ import {
   formatShortDate,
   todayInSaoPaulo,
   type ActionPlanFilters,
+  ACTION_PLAN_TOAST_POSITION,
 } from './actionPlans.utils';
 import { ActionPlanLateBadge, ActionPlanStatusBadge } from './ActionPlanBadges';
 import { ActionPlanFiltersModal } from './ActionPlanFiltersModal';
@@ -166,6 +167,7 @@ export const ActionPlanList = ({
         addToast({
           title: canceling ? 'Plano cancelado' : 'Plano reativado',
           action: 'success',
+          position: ACTION_PLAN_TOAST_POSITION,
         });
         await reload();
       } catch (error) {
@@ -175,6 +177,7 @@ export const ActionPlanList = ({
             : 'Não foi possível reativar o plano',
           description: getApiErrorMessage(error),
           action: 'warning',
+          position: ACTION_PLAN_TOAST_POSITION,
         });
       } finally {
         setPendingId(null);

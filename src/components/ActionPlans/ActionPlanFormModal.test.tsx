@@ -70,6 +70,7 @@ describe('ActionPlanFormModal (create)', () => {
       expect.objectContaining({
         title: 'Plano de ação criado!',
         description: 'Acesse a área de planos de ação para visualizar',
+        position: 'top-center',
       })
     );
   });
@@ -270,6 +271,7 @@ describe('ActionPlanFormModal (create)', () => {
         expect.objectContaining({
           title: 'Não foi possível criar o plano',
           description: 'O responsável não pode receber planos desta escola',
+          position: 'top-center',
         })
       )
     );

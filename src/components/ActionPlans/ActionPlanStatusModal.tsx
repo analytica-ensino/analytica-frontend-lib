@@ -18,7 +18,10 @@ import {
   type ActionPlan,
   type ActionPlanStatus,
 } from '../../types/actionPlans';
-import { ACTION_PLAN_STATUS_LABELS } from './actionPlans.utils';
+import {
+  ACTION_PLAN_STATUS_LABELS,
+  ACTION_PLAN_TOAST_POSITION,
+} from './actionPlans.utils';
 import { changeActionPlanStatus } from './useActionPlans';
 
 export interface ActionPlanStatusModalProps {
@@ -70,13 +73,18 @@ export const ActionPlanStatusModal = ({
         status,
         comment
       );
-      addToast({ title: 'Status alterado', action: 'success' });
+      addToast({
+        title: 'Status alterado',
+        action: 'success',
+        position: ACTION_PLAN_TOAST_POSITION,
+      });
       onSaved(saved);
     } catch (error) {
       addToast({
         title: 'Não foi possível alterar o status',
         description: getApiErrorMessage(error),
         action: 'warning',
+        position: ACTION_PLAN_TOAST_POSITION,
       });
     } finally {
       setSaving(false);
