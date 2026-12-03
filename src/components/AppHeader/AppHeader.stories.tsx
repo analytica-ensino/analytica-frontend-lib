@@ -93,3 +93,21 @@ export const WithTutorial: Story = () => (
     onNavigateByNotification={noop}
   />
 );
+
+/**
+ * Header with the way back to an action plan, after "Ver origem" (AE-3386):
+ * the button takes the logo's place and cuts the title to 15 characters.
+ */
+export const WithBackButton: Story = () => (
+  <AppHeader
+    user={{ name: 'Maria', email: 'maria@example.com' }}
+    sessionInfo={baseSession}
+    notifications={sampleNotifications}
+    tutorial={{ visible: true, onClick: noop }}
+    backButton={{ label: 'Reforço de matemática', onClick: noop }}
+    showProfileInfo
+    onLogout={noop}
+    onNavigateToMyData={noop}
+    onNavigateByNotification={noop}
+  />
+);

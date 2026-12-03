@@ -104,7 +104,8 @@ describe('ActionPlanDetail', () => {
     );
 
     expect(onOpenOrigin).toHaveBeenCalledWith(
-      '/relatorios?relatorio=simulados'
+      '/relatorios?relatorio=simulados',
+      expect.objectContaining({ id: 'plan-1', title: fullPlan().title })
     );
     expect(onBack).toHaveBeenCalled();
   });
