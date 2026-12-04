@@ -9,9 +9,12 @@ import { cn } from '../../utils/utils';
 export interface ModeToggleReadingFluencyOption<T extends string = string> {
   /** Valor do modo (ex.: `'ler'`, `'contar'`). */
   value: T;
-  /** Rótulo exibido sob/ao lado do ícone (renderizado em MAIÚSCULAS). */
+  /**
+   * Nome do modo. O menu mostra só o ícone (AE-3391); o rótulo é o nome
+   * acessível do botão.
+   */
   label: string;
-  /** Ícone do modo (32×32 na arte), ex.: `BookIconReadingFluency`. */
+  /** Ícone do modo (32×32 na arte), ex.: `LettersIconReadingFluency`. */
   icon: ReactNode;
 }
 
@@ -26,44 +29,45 @@ export interface ModeToggleReadingFluencyProps<
   onChange: (value: T) => void;
   /**
    * Disposição da arte:
-   * - `inline` (default): ícone ao lado do rótulo — o "MenuWeb" do header web.
-   * - `stacked`: ícone sobre o rótulo, botões 57×57 — o "Bottombar" que flutua
-   *   no rodapé do tablet/celular.
+   * - `inline` (default): botões de 48px — o "MenuWeb2" do header web.
+   * - `stacked`: botões de 58px — o "AppMenu2" que flutua no rodapé do
+   *   tablet/celular.
    */
   layout?: 'inline' | 'stacked';
 }
 
 /**
- * Pílula verde (`secondary-500`) com a sombra ambiente da arte. A `stacked`
- * ganha largura fixa (214px), mais respiro embaixo e a aresta "3D" interna
- * (`#38A65C`) do "Bottombar".
+ * Pílula verde (`secondary-500`) com a sombra ambiente da arte. A largura
+ * acompanha o número de modos. A `stacked` ganha mais respiro e a aresta "3D"
+ * interna (`#38A65C`) do "AppMenu2".
  */
 const CONTAINER_CLASSES = {
   inline:
-    'inline-flex items-center rounded-full bg-secondary-500 p-1 [box-shadow:0px_0px_10px_0px_#2626261a]',
+    'inline-flex items-center gap-2.5 rounded-full bg-secondary-500 px-3 py-1 [box-shadow:0px_0px_10px_0px_#2626261a]',
   stacked:
-    'inline-flex w-[214px] items-center justify-center gap-4 rounded-[43px] bg-secondary-500 px-2 pt-2 pb-3 [box-shadow:0px_0px_10px_0px_#2626261a,inset_0px_-4px_0px_0px_#38A65C]',
+    'inline-flex items-center justify-center rounded-full bg-secondary-500 px-[18px] pt-4 pb-[18px] [box-shadow:0px_0px_10px_0px_#2626261a,inset_0px_-4px_0px_0px_#38A65C]',
 } as const;
 
-/** Dimensões de cada botão ("MenuButton" da arte) por disposição. */
+/** Dimensões de cada botão, um círculo em volta do ícone, por disposição. */
 const BUTTON_LAYOUT_CLASSES = {
-  inline: 'h-10 flex-row gap-1 rounded-[27px] py-1 pl-2 pr-3',
-  stacked: 'size-[57px] flex-col gap-0.5 rounded-2xl p-1',
+  inline: 'size-12',
+  stacked: 'size-[58px]',
 } as const;
 
 /**
- * Selecionado: `secondary-400` com rótulo `secondary-700`. Os demais ficam na
- * cor da pílula com rótulo `secondary-100`. A arte não tem hover/foco; o hover
- * escurece um passo e o foco usa o anel claro dos outros botões do Papolê.
+ * Selecionado: círculo `secondary-400`. Os demais ficam na cor da pílula. A
+ * arte não tem hover/foco; o hover escurece um passo e o foco usa o anel claro
+ * dos outros botões do Papolê.
  */
 const BUTTON_STATE_CLASSES = {
-  selected: 'bg-secondary-400 text-secondary-700',
-  default: 'bg-secondary-500 text-secondary-100 hover:bg-secondary-600',
+  selected: 'bg-secondary-400',
+  default: 'bg-secondary-500 hover:bg-secondary-600',
 } as const;
 
 /**
- * Seletor de modo do Papolê ("LER | CONTAR"): troca o catálogo da home do aluno
- * entre leitura e matemática.
+ * Menu de modos do Papolê (ler, contar, vídeos...): só ícones, como no
+ * "MenuWeb2"/"AppMenu2" da arte (AE-3391). Cada botão leva o rótulo do modo
+ * como nome acessível.
  *
  * Semântica de grupo de rádio: só o modo selecionado entra no Tab, e as setas
  * movem a seleção (e o foco) entre os modos, como num `radiogroup` nativo.
@@ -98,7 +102,7 @@ export const ModeToggleReadingFluency = <T extends string = string>({
   return (
     <div
       role="radiogroup"
-      className={cn(CONTAINER_CLASSES[layout], 'font-quicksand', className)}
+      className={cn(CONTAINER_CLASSES[layout], className)}
       {...props}
     >
       {options.map((option, index) => {
@@ -112,11 +116,13 @@ export const ModeToggleReadingFluency = <T extends string = string>({
             type="button"
             role="radio"
             aria-checked={selected}
+            aria-label={option.label}
+            title={option.label}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(option.value)}
             onKeyDown={handleKeyDown}
             className={cn(
-              'flex shrink-0 cursor-pointer items-center justify-center transition-colors',
+              'flex shrink-0 cursor-pointer items-center justify-center rounded-full transition-colors',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary-200',
               BUTTON_LAYOUT_CLASSES[layout],
               BUTTON_STATE_CLASSES[selected ? 'selected' : 'default']
@@ -124,10 +130,6 @@ export const ModeToggleReadingFluency = <T extends string = string>({
           >
             <span className="flex size-8 shrink-0 items-center justify-center [&_svg]:size-8">
               {option.icon}
-            </span>
-            {/* "Bold/Upper/Bold 10" da arte. A cor vem do botão. */}
-            <span className="text-[10px] font-bold uppercase leading-none">
-              {option.label}
             </span>
           </button>
         );

@@ -1008,6 +1008,9 @@ export {
   NextIconReadingFluency,
   TicoVoiceIconReadingFluency,
   VideosIconReadingFluency,
+  LettersIconReadingFluency,
+  NumbersIconReadingFluency,
+  LibraryIconReadingFluency,
 } from './components/ReadingFluencyIcons';
 export type { ReadingFluencyIconProps } from './components/ReadingFluencyIcons';
 export { ModeToggleReadingFluency } from './components/ModeToggleReadingFluency/ModeToggleReadingFluency';
