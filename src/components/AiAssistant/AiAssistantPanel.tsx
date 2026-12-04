@@ -46,6 +46,7 @@ import {
   formatAiAssistantDate,
   formatAiAssistantLimitReached,
   formatAiAssistantRemaining,
+  getAiAssistantSourcesSchoolId,
   getFirstName,
 } from './aiAssistant.utils';
 import { getAiAssistantActionPlan } from './aiAssistantApi';
@@ -193,6 +194,9 @@ export const AiAssistantPanel = ({
               ? buildOriginLink(conversationId)
               : null,
         })}
+        // The school its sources were read for; with none, a manager of
+        // several schools or NREs picks one in the form (AE-3387)
+        schoolId={getAiAssistantSourcesSchoolId(message.sources)}
         suggestedTitle={draft?.title}
         suggestedDescription={draft?.description}
         suggestedDeadline={draft?.suggestedDeadline}

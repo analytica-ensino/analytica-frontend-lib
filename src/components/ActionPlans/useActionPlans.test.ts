@@ -3,10 +3,49 @@ import {
   useActionPlan,
   useActionPlanAssignees,
   useActionPlanFilterOptions,
+  useActionPlanReachOptions,
 } from './useActionPlans';
 import { apiError, fakeApi, fullPlan } from '../../testing/actionPlanDoubles';
 
 describe('action plan hooks', () => {
+  it('asks whether a new plan needs a school or an NRE only when enabled (AE-3387)', async () => {
+    const options = {
+      required: true,
+      schools: [],
+      schoolGroups: [{ id: 'group-a', name: 'NRE Apucarana' }],
+    };
+    const api = fakeApi({ '/action-plans/reach-options': options });
+
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useActionPlanReachOptions(api, enabled),
+      { initialProps: { enabled: false } }
+    );
+    expect(result.current).toEqual({
+      required: false,
+      schools: [],
+      schoolGroups: [],
+      loading: false,
+    });
+    expect(api.get).not.toHaveBeenCalled();
+
+    rerender({ enabled: true });
+
+    expect(result.current.loading).toBe(true);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(api.get).toHaveBeenCalledWith('/action-plans/reach-options');
+    expect(result.current).toEqual({ ...options, loading: false });
+  });
+
+  it('requires no pick when the reach options fail, leaving it to the API', async () => {
+    const api = fakeApi({});
+    api.get.mockRejectedValueOnce(apiError(404));
+
+    const { result } = renderHook(() => useActionPlanReachOptions(api, true));
+
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.required).toBe(false);
+  });
+
   it('keeps no filter options when they fail to load', async () => {
     const api = fakeApi({});
     api.get.mockRejectedValueOnce(apiError(500));

@@ -183,6 +183,20 @@ export interface ActionPlanAssignee extends ActionPlanPerson {
   school?: ActionPlanSchool | null;
 }
 
+/**
+ * Where a manager may put a new plan when its reach does not follow from
+ * their session (AE-3387): a unit manager of several schools picks one of
+ * them, a regional manager of several NREs one of them.
+ */
+export interface ActionPlanReachOptions {
+  /** A school or an NRE must be picked */
+  required: boolean;
+  /** The unit manager's schools, by name */
+  schools: ActionPlanSchool[];
+  /** The regional manager's NREs, by name */
+  schoolGroups: ActionPlanSchoolGroup[];
+}
+
 /** Options of the "Filtros" modal: what the tab's plans hold. */
 export interface ActionPlanFilterOptions {
   schools: ActionPlanSchool[];

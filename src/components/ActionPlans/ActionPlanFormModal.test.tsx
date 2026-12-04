@@ -18,6 +18,18 @@ const ASSIGNEES = [
   },
 ];
 
+const NO_REACH_PICK = { required: false, schools: [], schoolGroups: [] };
+
+/** Someone beyond the first page of the picker, found by a search */
+const FOUND_BY_SEARCH = {
+  userInstitutionId: 'ui-found',
+  name: 'Zélia Prado',
+  profile: 'REGIONAL_MANAGER',
+  school: null,
+};
+
+const ASSISTANT_ORIGIN = { ...ORIGIN, type: 'ASSISTANT' as const };
+
 const NRE_MANAGERS = [
   {
     userInstitutionId: 'ui-general',
@@ -205,7 +217,10 @@ describe('ActionPlanFormModal (create)', () => {
   });
 
   it("creates a manager's plan for their whole scope with no school or NRE, as its responsible when no one is picked", async () => {
-    const api = fakeApi({ '/action-plans/assignees': NRE_MANAGERS });
+    const api = fakeApi({
+      '/action-plans/reach-options': NO_REACH_PICK,
+      '/action-plans/assignees': NRE_MANAGERS,
+    });
     const deadline = todayInSaoPaulo();
     render(
       <ActionPlanFormModal
@@ -318,6 +333,262 @@ describe('ActionPlanFormModal (create)', () => {
     );
   });
 
+  it('keeps the person picked from a search on screen and in the request', async () => {
+    const api = fakeApi({
+      '/action-plans/assignees': (config?: { params?: { search?: string } }) =>
+        config?.params?.search ? [FOUND_BY_SEARCH] : ASSIGNEES,
+    });
+    const deadline = todayInSaoPaulo();
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ORIGIN}
+        schoolId="school-a"
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    await fill(deadline);
+    const picker = screen.getByRole('button', { name: 'Responsável' });
+    await waitFor(() => expect(picker).toBeEnabled());
+    fireEvent.click(picker);
+    fireEvent.change(await screen.findByRole('combobox'), {
+      target: { value: 'zél' },
+    });
+    fireEvent.click(
+      await screen.findByRole(
+        'option',
+        { name: 'Zélia Prado · Gestor Regional' },
+        { timeout: 2000 }
+      )
+    );
+
+    // The search is cleared and the first page comes back without her
+    await waitFor(() =>
+      expect(api.get).toHaveBeenLastCalledWith('/action-plans/assignees', {
+        params: { schoolId: 'school-a' },
+      })
+    );
+    expect(picker).toHaveTextContent('Zélia Prado · Gestor Regional');
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+
+    expect(api.post).toHaveBeenCalledWith(
+      '/action-plans',
+      expect.objectContaining({ responsibleUserInstitutionId: 'ui-found' })
+    );
+  });
+
+  it('lets the creator take back a pick and keep the plan', async () => {
+    const api = fakeApi({ '/action-plans/assignees': ASSIGNEES });
+    const deadline = todayInSaoPaulo();
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ORIGIN}
+        schoolId="school-a"
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    await fill(deadline);
+    const picker = screen.getByRole('button', { name: 'Responsável' });
+    expect(picker).toHaveTextContent('Você (quem cria o plano)');
+    await waitFor(() => expect(picker).toBeEnabled());
+    fireEvent.click(picker);
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'Ana Souza · Gestor de Unidade',
+      })
+    );
+    fireEvent.click(picker);
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'Você (quem cria o plano)' })
+    );
+    expect(picker).toHaveTextContent('Você (quem cria o plano)');
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+
+    expect(api.post).toHaveBeenCalledWith('/action-plans', {
+      title: 'Reforçar frações',
+      description: 'Com o 6º ano',
+      deadline,
+      origin: ORIGIN,
+      schoolId: 'school-a',
+    });
+  });
+
+  it('asks a regional manager of several NREs for the NRE, then offers who sees it (AE-3387)', async () => {
+    const api = fakeApi({
+      '/action-plans/reach-options': {
+        required: true,
+        schools: [],
+        schoolGroups: [
+          { id: 'group-a', name: 'NRE Apucarana' },
+          { id: 'group-b', name: 'NRE Curitiba' },
+        ],
+      },
+      '/action-plans/assignees': NRE_MANAGERS,
+    });
+    const deadline = todayInSaoPaulo();
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ORIGIN}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    await fill(deadline);
+    const nre = await screen.findByRole('button', { name: 'NRE' });
+    // Who may hold the plan waits for its NRE
+    expect(screen.getByRole('button', { name: 'Responsável' })).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Responsável' })
+    ).toHaveTextContent('Escolha o NRE primeiro');
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+    expect(screen.getByText('Escolha o NRE do plano')).toBeInTheDocument();
+    expect(api.post).not.toHaveBeenCalled();
+    expect(api.get).not.toHaveBeenCalledWith(
+      '/action-plans/assignees',
+      expect.anything()
+    );
+
+    fireEvent.click(nre);
+    fireEvent.click(
+      await screen.findByRole('option', { name: 'NRE Curitiba' })
+    );
+    const picker = screen.getByRole('button', { name: 'Responsável' });
+    await waitFor(() => expect(picker).toBeEnabled());
+    fireEvent.click(picker);
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'Carla Dias · Gestor Regional',
+      })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+
+    expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
+      params: { schoolGroupId: 'group-b' },
+    });
+    expect(api.post).toHaveBeenCalledWith('/action-plans', {
+      title: 'Reforçar frações',
+      description: 'Com o 6º ano',
+      deadline,
+      origin: ORIGIN,
+      responsibleUserInstitutionId: 'ui-regional',
+      schoolGroupId: 'group-b',
+    });
+  });
+
+  it('asks a unit manager of several schools for the school (AE-3387)', async () => {
+    const api = fakeApi({
+      '/action-plans/reach-options': {
+        required: true,
+        schools: [
+          { id: 'school-a', name: 'Escola Estadual João da Silva' },
+          { id: 'school-b', name: 'Escola do Bairro' },
+        ],
+        schoolGroups: [],
+      },
+      '/action-plans/assignees': ASSIGNEES,
+    });
+    const deadline = todayInSaoPaulo();
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ORIGIN}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    await fill(deadline);
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+    expect(screen.getByText('Escolha a escola do plano')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Escola' }));
+    fireEvent.click(
+      await screen.findByRole('option', {
+        name: 'Escola Estadual João da Silva',
+      })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+
+    expect(api.post).toHaveBeenCalledWith('/action-plans', {
+      title: 'Reforçar frações',
+      description: 'Com o 6º ano',
+      deadline,
+      origin: ORIGIN,
+      schoolId: 'school-a',
+    });
+  });
+
+  it('leaves the reach to the API when its options cannot be read', async () => {
+    const api = fakeApi({ '/action-plans/assignees': NRE_MANAGERS });
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ORIGIN}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
+        params: {},
+      })
+    );
+    expect(
+      screen.queryByRole('button', { name: 'NRE' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Escola' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('keeps an assistant draft with its creator: no responsible to pick (AE-3387)', async () => {
+    const api = fakeApi({ '/action-plans/reach-options': NO_REACH_PICK });
+    const deadline = todayInSaoPaulo();
+    render(
+      <ActionPlanFormModal
+        mode="create"
+        apiClient={api}
+        isManager
+        origin={ASSISTANT_ORIGIN}
+        schoolId="school-a"
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    expect(
+      screen.queryByRole('button', { name: 'Responsável' })
+    ).not.toBeInTheDocument();
+    await fill(deadline);
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+
+    expect(api.post).toHaveBeenCalledWith('/action-plans', {
+      title: 'Reforçar frações',
+      description: 'Com o 6º ano',
+      deadline,
+      origin: ASSISTANT_ORIGIN,
+      schoolId: 'school-a',
+    });
+  });
+
   it('asks for a deadline and keeps the form when the backend refuses', async () => {
     const api = fakeApi({});
     api.post.mockRejectedValueOnce(
@@ -359,5 +630,29 @@ describe('ActionPlanFormModal (create)', () => {
     expect(screen.getByTestId('action-plan-title-input')).toHaveValue(
       'Reforçar frações'
     );
+  });
+});
+
+describe('ActionPlanFormModal (edit)', () => {
+  it('offers no responsible on an assistant draft, which stays with its creator (AE-3387)', () => {
+    const api = fakeApi({});
+    render(
+      <ActionPlanFormModal
+        mode="edit"
+        apiClient={api}
+        isManager
+        plan={fullPlan({ origin: ASSISTANT_ORIGIN })}
+        onClose={jest.fn()}
+        onSaved={jest.fn()}
+      />
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Editar plano de ação' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Responsável' })
+    ).not.toBeInTheDocument();
+    expect(api.get).not.toHaveBeenCalled();
   });
 });

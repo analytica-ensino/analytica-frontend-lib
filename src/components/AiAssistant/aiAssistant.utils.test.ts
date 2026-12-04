@@ -5,6 +5,7 @@ import {
   formatAiAssistantLimitReached,
   formatAiAssistantRemaining,
   formatAiAssistantRenewal,
+  getAiAssistantSourcesSchoolId,
   getAiAssistantUsageTone,
   getFirstName,
 } from './aiAssistant.utils';
@@ -72,5 +73,42 @@ describe('aiAssistant.utils', () => {
   it('takes the first name', () => {
     expect(getFirstName('  Ana Maria ')).toBe('Ana');
     expect(getFirstName(null)).toBe('');
+  });
+
+  it('takes the one school every source was read for (AE-3387)', () => {
+    const source = (filters?: Record<string, unknown>) => ({
+      tool: 'get_simulated_overview',
+      label: 'Simulados',
+      filtersLabel: 'Último ano',
+      dataUpdatedAt: '2026-11-20T12:00:00.000Z',
+      ...(filters && { filters }),
+    });
+
+    expect(
+      getAiAssistantSourcesSchoolId([
+        source({ schoolIds: ['school-a'] }),
+        source({ period: '1_MONTH', schoolIds: ['school-a'] }),
+      ])
+    ).toBe('school-a');
+    // A source of the whole scope, of several schools or of another one
+    expect(
+      getAiAssistantSourcesSchoolId([
+        source({ schoolIds: ['school-a'] }),
+        source({ period: '1_MONTH' }),
+      ])
+    ).toBeUndefined();
+    expect(
+      getAiAssistantSourcesSchoolId([
+        source({ schoolIds: ['school-a', 'school-b'] }),
+      ])
+    ).toBeUndefined();
+    expect(
+      getAiAssistantSourcesSchoolId([
+        source({ schoolIds: ['school-a'] }),
+        source({ schoolIds: ['school-b'] }),
+      ])
+    ).toBeUndefined();
+    expect(getAiAssistantSourcesSchoolId([source()])).toBeUndefined();
+    expect(getAiAssistantSourcesSchoolId([])).toBeUndefined();
   });
 });

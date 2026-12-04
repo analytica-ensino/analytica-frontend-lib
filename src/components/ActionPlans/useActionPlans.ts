@@ -9,6 +9,7 @@ import type {
   ActionPlanListTab,
   ActionPlanPage,
   ActionPlanPagination,
+  ActionPlanReachOptions,
   ActionPlanStatus,
   ActionPlanSummary,
   CreateActionPlanData,
@@ -318,4 +319,56 @@ export const useActionPlanAssignees = (
   }, [apiClient, enabled, schoolId, schoolGroupId, query]);
 
   return { assignees, loading, search: setQuery };
+};
+
+/** No pick: the plan's reach follows from the session, or the API decides. */
+const NO_REACH_PICK: ActionPlanReachOptions = {
+  required: false,
+  schools: [],
+  schoolGroups: [],
+};
+
+/**
+ * Whether a new plan's school or NRE must be picked, and the ones to pick
+ * from (AE-3387): a unit manager of several schools or a regional manager of
+ * several NREs picks one when nothing on screen narrows the plan, as from
+ * the AI assistant.
+ *
+ * @param apiClient - The host's API client
+ * @param enabled - Off, nothing is asked and nothing is required
+ * @returns The options and whether they are still loading. When the API
+ * fails, nothing is required and the create answers for itself.
+ */
+export const useActionPlanReachOptions = (
+  apiClient: BaseApiClient,
+  enabled: boolean
+) => {
+  const [options, setOptions] = useState<ActionPlanReachOptions>(NO_REACH_PICK);
+  const [loading, setLoading] = useState(enabled);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    setLoading(true);
+    apiClient
+      .get<ActionPlanApiResponse<ActionPlanReachOptions>>(
+        '/action-plans/reach-options'
+      )
+      .then((response) => {
+        if (active) setOptions(response.data.data);
+      })
+      .catch(() => {
+        if (active) setOptions(NO_REACH_PICK);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiClient, enabled]);
+
+  return enabled
+    ? { ...options, loading }
+    : { ...NO_REACH_PICK, loading: false };
 };

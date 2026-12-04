@@ -45,6 +45,11 @@ export interface AiAssistantSource {
   tool: string;
   /** "Relatório" */
   label: string;
+  /**
+   * The filters the report was read with, as the tool sent them (school ids
+   * under `schoolIds`)
+   */
+  filters?: Record<string, unknown>;
   /** "Filtros aplicados" */
   filtersLabel: string;
   /** "Dados atualizados" (ISO) */
