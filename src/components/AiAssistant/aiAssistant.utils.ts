@@ -1,4 +1,7 @@
-import type { AiAssistantUsage } from '../../types/aiAssistant';
+import type {
+  AiAssistantSource,
+  AiAssistantUsage,
+} from '../../types/aiAssistant';
 
 /**
  * From how many questions left the "perto do limite" alert shows. The Figma
@@ -180,3 +183,26 @@ export const formatAiAssistantBadge = (usage: AiAssistantUsage): string => {
  */
 export const getFirstName = (name?: string | null): string =>
   name?.trim().split(/\s+/)[0] ?? '';
+
+/**
+ * The one school every source of an answer was read for, if there is one:
+ * a plan drafted from it is of that school, and its unit managers see its
+ * data too (AE-3387).
+ * @param {AiAssistantSource[]} sources - The answer's sources
+ * @returns {string | undefined} The school id; undefined when a source covers
+ * no school, several or another one, or there are no sources
+ */
+export const getAiAssistantSourcesSchoolId = (
+  sources: AiAssistantSource[]
+): string | undefined => {
+  const schoolIdsOf = (source: AiAssistantSource): unknown[] => {
+    const schoolIds = source.filters?.schoolIds;
+    return Array.isArray(schoolIds) ? schoolIds : [];
+  };
+  const [first, ...rest] = sources.map(schoolIdsOf);
+  const schoolId = first?.length === 1 ? first[0] : undefined;
+  if (typeof schoolId !== 'string') return undefined;
+  return rest.every((ids) => ids.length === 1 && ids[0] === schoolId)
+    ? schoolId
+    : undefined;
+};

@@ -5,6 +5,7 @@ import {
   ACTION_PLAN_STATUSES,
   type ActionPlanEvent,
   type ActionPlanStatus,
+  type ActionPlanSummary,
 } from '../../types/actionPlans';
 
 /** The time zone the backend takes "today" in for deadlines. */
@@ -24,6 +25,23 @@ export const ACTION_PLAN_STATUS_LABELS: Record<ActionPlanStatus, string> = {
  * app mounts the Toaster, at the end of the page and out of view (AE-3385).
  */
 export const ACTION_PLAN_TOAST_POSITION = 'top-center' as const;
+
+/** What the "Escola" of a plan that covers the whole network reads. */
+export const ACTION_PLAN_WHOLE_NETWORK_LABEL = 'Todas as escolas';
+
+/**
+ * The "Escola" of a plan (AE-3387): its school, its NRE or, with neither,
+ * the whole network.
+ *
+ * @param plan - The plan's reach
+ * @returns The name to show
+ */
+export const getActionPlanPlaceName = (
+  plan: Pick<ActionPlanSummary, 'school' | 'schoolGroup'>
+): string =>
+  plan.school?.name ??
+  plan.schoolGroup?.name ??
+  ACTION_PLAN_WHOLE_NETWORK_LABEL;
 
 /** Badge color of each status. */
 export const ACTION_PLAN_STATUS_BADGE_ACTIONS = {

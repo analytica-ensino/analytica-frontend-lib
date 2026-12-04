@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import type { BaseApiClient } from '../../types/api';
@@ -42,6 +49,11 @@ function makeApi(overrides: Partial<Record<string, jest.Mock>> = {}) {
     get: jest.fn(async (url: string) => {
       if (url === '/ai-assistant/usage/me') return { data: { data: USAGE } };
       if (url === '/action-plans/assignees') return { data: { data: [] } };
+      if (url === '/action-plans/reach-options') {
+        return {
+          data: { data: { required: false, schools: [], schoolGroups: [] } },
+        };
+      }
       if (url === '/ai-assistant/conversations') {
         return {
           data: {
@@ -176,6 +188,67 @@ describe('AiAssistantPanel (AE-3362)', () => {
     expect(api.patch).toHaveBeenLastCalledWith(
       '/ai-assistant/messages/a-1/feedback',
       { feedback: null }
+    );
+  });
+
+  it('drafts the plan of the one school its sources were read for, kept with its creator (AE-3387)', async () => {
+    const answer = {
+      ...ANSWER,
+      sources: ANSWER.sources.map((source) => ({
+        ...source,
+        filters: { schoolIds: ['school-a'] },
+      })),
+    };
+    const api = renderPanel(
+      makeApi({
+        post: jest.fn(async (url: string) => ({
+          data: {
+            data:
+              url === '/action-plans'
+                ? { id: 'plan-1' }
+                : {
+                    conversationId: 'c-1',
+                    question: {
+                      id: 'q-1',
+                      content: 'Como vai?',
+                      createdAt: '2026-11-29T12:35:00.000Z',
+                    },
+                    answer,
+                    usage: USAGE,
+                  },
+          },
+        })),
+      })
+    );
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Como vai?{enter}'
+    );
+
+    const card = await screen.findByTestId('ai-assistant-plan-card');
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Criar plano de ação' })
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Responsável' })
+    ).not.toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('action-plan-deadline-input'), {
+      target: { value: '2099-12-31' },
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
+
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        '/action-plans',
+        expect.objectContaining({ schoolId: 'school-a' })
+      )
+    );
+    expect(api.post).not.toHaveBeenCalledWith(
+      '/action-plans',
+      expect.objectContaining({
+        responsibleUserInstitutionId: expect.anything(),
+      })
     );
   });
 

@@ -9,6 +9,7 @@ import type {
   ActionPlanListTab,
   ActionPlanPage,
   ActionPlanPagination,
+  ActionPlanReachOptions,
   ActionPlanStatus,
   ActionPlanSummary,
   CreateActionPlanData,
@@ -265,22 +266,24 @@ export interface ActionPlanAssigneesQuery {
   /** Off, nothing is asked */
   enabled: boolean;
   /**
-   * The plan's school. Left out, the API answers the teachers and unit
-   * managers of the caller's schools, each with their school (AE-3367).
+   * The school or the NRE the plan's data covers, never both. With neither,
+   * the API takes the caller's whole scope (AE-3387).
    */
   schoolId?: string;
+  schoolGroupId?: string;
 }
 
 /**
- * Who may be the responsible of a plan, searched by name.
+ * Who may be the responsible of a plan, searched by name: the managers who
+ * see the plan's data (AE-3387).
  *
  * @param apiClient - The host's API client
- * @param query - Whether to ask, and the plan's school when there is one
+ * @param query - Whether to ask, and the plan's school or NRE
  * @returns The people, the loading state and `search`
  */
 export const useActionPlanAssignees = (
   apiClient: BaseApiClient,
-  { enabled, schoolId }: ActionPlanAssigneesQuery
+  { enabled, schoolId, schoolGroupId }: ActionPlanAssigneesQuery
 ) => {
   const [assignees, setAssignees] = useState<ActionPlanAssignee[]>([]);
   const [loading, setLoading] = useState(false);
@@ -296,6 +299,7 @@ export const useActionPlanAssignees = (
         {
           params: {
             ...(schoolId && { schoolId }),
+            ...(schoolGroupId && { schoolGroupId }),
             ...(query.trim() && { search: query.trim() }),
           },
         }
@@ -312,7 +316,59 @@ export const useActionPlanAssignees = (
     return () => {
       active = false;
     };
-  }, [apiClient, enabled, schoolId, query]);
+  }, [apiClient, enabled, schoolId, schoolGroupId, query]);
 
   return { assignees, loading, search: setQuery };
+};
+
+/** No pick: the plan's reach follows from the session, or the API decides. */
+const NO_REACH_PICK: ActionPlanReachOptions = {
+  required: false,
+  schools: [],
+  schoolGroups: [],
+};
+
+/**
+ * Whether a new plan's school or NRE must be picked, and the ones to pick
+ * from (AE-3387): a unit manager of several schools or a regional manager of
+ * several NREs picks one when nothing on screen narrows the plan, as from
+ * the AI assistant.
+ *
+ * @param apiClient - The host's API client
+ * @param enabled - Off, nothing is asked and nothing is required
+ * @returns The options and whether they are still loading. When the API
+ * fails, nothing is required and the create answers for itself.
+ */
+export const useActionPlanReachOptions = (
+  apiClient: BaseApiClient,
+  enabled: boolean
+) => {
+  const [options, setOptions] = useState<ActionPlanReachOptions>(NO_REACH_PICK);
+  const [loading, setLoading] = useState(enabled);
+
+  useEffect(() => {
+    if (!enabled) return;
+    let active = true;
+    setLoading(true);
+    apiClient
+      .get<ActionPlanApiResponse<ActionPlanReachOptions>>(
+        '/action-plans/reach-options'
+      )
+      .then((response) => {
+        if (active) setOptions(response.data.data);
+      })
+      .catch(() => {
+        if (active) setOptions(NO_REACH_PICK);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [apiClient, enabled]);
+
+  return enabled
+    ? { ...options, loading }
+    : { ...NO_REACH_PICK, loading: false };
 };

@@ -118,6 +118,34 @@ describe('ActionPlanList', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('names the NRE or the whole network of plans with no school', async () => {
+    setup({}, [
+      summary({
+        id: 'plan-nre',
+        title: 'Plano do NRE',
+        school: null,
+        schoolGroup: { id: 'group-a', name: 'NRE Curitiba' },
+      }),
+      summary({
+        id: 'plan-network',
+        title: 'Plano da rede',
+        school: null,
+        schoolGroup: null,
+      }),
+    ]);
+
+    const nreRow = (await screen.findByText('Plano do NRE')).closest(
+      'tr'
+    ) as HTMLElement;
+    const networkRow = screen
+      .getByText('Plano da rede')
+      .closest('tr') as HTMLElement;
+    expect(within(nreRow).getByText('NRE Curitiba')).toBeInTheDocument();
+    expect(
+      within(networkRow).getByText('Todas as escolas')
+    ).toBeInTheDocument();
+  });
+
   it('opens a plan from its row', async () => {
     const { onOpenPlan } = setup();
 

@@ -15,6 +15,7 @@ export const summary = (
   deadline: '2026-05-12',
   late: false,
   school: { id: 'school-a', name: 'Escola Estadual João da Silva' },
+  schoolGroup: null,
   responsible: { userInstitutionId: 'ui-teacher', name: 'Ana Souza' },
   createdBy: { userInstitutionId: 'ui-manager', name: 'Carlos Silva' },
   completedAt: null,

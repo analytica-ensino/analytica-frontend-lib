@@ -10,6 +10,7 @@ import {
   formatFullDate,
   formatQueriedAt,
   formatShortDate,
+  getActionPlanPlaceName,
   narrowedSelection,
   todayInSaoPaulo,
 } from './actionPlans.utils';
@@ -233,5 +234,22 @@ describe('actionPlans utils', () => {
         describeActionPlanEvent(event({ type: 'UPDATED', field: 'origin' }))
       ).toBe('Carlos Silva alterou o plano');
     });
+  });
+});
+
+describe('getActionPlanPlaceName', () => {
+  const school = { id: 'school-a', name: 'Escola A' };
+  const schoolGroup = { id: 'group-a', name: 'NRE Curitiba' };
+
+  it('names the school, the NRE or the whole network of a plan', () => {
+    expect(getActionPlanPlaceName({ school, schoolGroup: null })).toBe(
+      'Escola A'
+    );
+    expect(getActionPlanPlaceName({ school: null, schoolGroup })).toBe(
+      'NRE Curitiba'
+    );
+    expect(getActionPlanPlaceName({ school: null, schoolGroup: null })).toBe(
+      'Todas as escolas'
+    );
   });
 });
