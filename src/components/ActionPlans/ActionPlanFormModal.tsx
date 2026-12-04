@@ -5,6 +5,7 @@ import Input from '../Input/Input';
 import TextArea from '../TextArea/TextArea';
 import Text from '../Text/Text';
 import DateTimeInput from '../DateTimeInput/DateTimeInput';
+import Alert from '../Alert/Alert';
 import SearchSelect, {
   type SearchSelectOption,
 } from '../SearchSelect/SearchSelect';
@@ -40,7 +41,8 @@ interface ActionPlanFormModalBaseProps {
    * A manager picks the responsible among the managers who see the plan's
    * data, or leaves it to themself; a teacher is always the responsible, so
    * the field is not shown. Neither is it for a plan drafted by the AI
-   * assistant, which stays with its creator (AE-3387).
+   * assistant, which stays with its creator (AE-3387): an older one held by
+   * someone else may only go back to them.
    */
   isManager: boolean;
   onClose: () => void;
@@ -62,8 +64,9 @@ interface EditProps extends ActionPlanFormModalBaseProps {
  * Creating a plan from a report or the assistant (AE-3367): the origin is
  * the snapshot of that screen. `schoolId` or `schoolGroupId`, never both,
  * say how far the origin's data goes (AE-3387); with neither, a manager's
- * plan covers their whole scope and a teacher's goes to their school. A
- * manager whose scope is several schools or NREs then picks one.
+ * plan covers their whole scope and a teacher's goes to their school. For a
+ * manager whose scope is several schools or NREs, a report must be filtered
+ * to one first, and an assistant draft picks one.
  */
 interface CreateProps extends ActionPlanFormModalBaseProps {
   mode: 'create';
@@ -103,8 +106,6 @@ interface ResponsibleFieldProps {
   schoolGroupId?: string;
   /** Off until the plan's school or NRE is known */
   enabled: boolean;
-  /** Placeholder while off */
-  disabledPlaceholder?: string;
   /** A new plan: the creator may keep it (`SELF_OPTION`) */
   allowSelf: boolean;
   /** The plan's responsible today, kept selectable */
@@ -122,7 +123,6 @@ const ResponsibleField = ({
   schoolId,
   schoolGroupId,
   enabled,
-  disabledPlaceholder,
   allowSelf,
   current,
   value,
@@ -152,16 +152,8 @@ const ResponsibleField = ({
         people.unshift(option);
       }
     }
-    // Off, the field says what it waits for instead
-    return allowSelf && enabled ? [SELF_OPTION, ...people] : people;
-  }, [
-    assignees.assignees,
-    current,
-    picked,
-    allowSelf,
-    enabled,
-    getProfileLabel,
-  ]);
+    return allowSelf ? [SELF_OPTION, ...people] : people;
+  }, [assignees.assignees, current, picked, allowSelf, getProfileLabel]);
 
   const handleChange = (userInstitutionId: string) => {
     const option = options.find((o) => o.value === userInstitutionId);
@@ -172,7 +164,7 @@ const ResponsibleField = ({
   return (
     <SearchSelect
       label="Responsável"
-      placeholder={enabled ? 'Selecione o responsável' : disabledPlaceholder}
+      placeholder="Selecione o responsável"
       searchPlaceholder="Buscar pelo nome"
       options={options}
       value={value}
@@ -181,6 +173,46 @@ const ResponsibleField = ({
       loading={assignees.loading}
       disabled={!enabled}
       filterLocally={false}
+      variant="rounded"
+      emptyText="Ninguém encontrado"
+    />
+  );
+};
+
+interface HandBackFieldProps {
+  current: ActionPlanPerson | null;
+  creator: ActionPlanPerson;
+  value: string;
+  onChange: (userInstitutionId: string) => void;
+}
+
+/**
+ * The responsible of an older assistant draft its creator handed over: it
+ * may only go back to them, whose conversation its origin is (AE-3387).
+ */
+const HandBackField = ({
+  current,
+  creator,
+  value,
+  onChange,
+}: Readonly<HandBackFieldProps>) => {
+  const options: SearchSelectOption[] = [
+    ...(current
+      ? [{ value: current.userInstitutionId, label: current.name }]
+      : []),
+    {
+      value: creator.userInstitutionId,
+      label: `${creator.name} (quem criou o plano)`,
+    },
+  ];
+  return (
+    <SearchSelect
+      label="Responsável"
+      placeholder="Selecione o responsável"
+      searchPlaceholder="Buscar pelo nome"
+      options={options}
+      value={value}
+      onValueChange={onChange}
       variant="rounded"
       emptyText="Ninguém encontrado"
     />
@@ -250,17 +282,29 @@ export const ActionPlanFormModal = (
     props.mode === 'edit' ? props.plan.schoolGroup?.id : props.schoolGroupId;
   // An assistant draft comes from its creator's private conversation, which
   // nobody else opens, so it stays with them (AE-3387)
-  const picksResponsible =
-    isManager && origin.type !== ACTION_PLAN_ORIGIN_TYPE.ASSISTANT;
+  const isAssistantDraft = origin.type === ACTION_PLAN_ORIGIN_TYPE.ASSISTANT;
+  const picksResponsible = isManager && !isAssistantDraft;
+  // An older one, handed over before that rule, may go back to its creator
+  const creatorToHandBack =
+    isManager &&
+    isAssistantDraft &&
+    plan?.createdBy &&
+    plan.createdBy.userInstitutionId !== plan.responsible?.userInstitutionId
+      ? plan.createdBy
+      : null;
 
-  // Nothing on screen narrows a new plan: a manager of several schools or
-  // NREs picks one
+  // Nothing on screen narrows a new plan, and the manager has several
+  // schools or NREs. A report's cut is set on its own screen, so "Ver origem"
+  // opens the same data for the responsible: the report must be filtered to
+  // one first. An assistant draft, whose origin nobody else opens, picks one
   const reachOptions = useActionPlanReachOptions(
     apiClient,
     !plan && isManager && !givenSchoolId && !givenSchoolGroupId
   );
+  const picksReach = reachOptions.required && isAssistantDraft;
+  const needsReportFilter = reachOptions.required && !isAssistantDraft;
   const [pickedReachId, setPickedReachId] = useState('');
-  const pickedReach = reachOptions.required && pickedReachId;
+  const pickedReach = picksReach && pickedReachId;
   const pickedSchoolGroup = isSchoolGroupPick(reachOptions);
   const schoolId =
     givenSchoolId ??
@@ -268,14 +312,6 @@ export const ActionPlanFormModal = (
   const schoolGroupId =
     givenSchoolGroupId ??
     (pickedReach && pickedSchoolGroup ? pickedReachId : undefined);
-  const reachKnown =
-    !reachOptions.loading && (!reachOptions.required || Boolean(pickedReach));
-  const reachPlaceholder = (() => {
-    if (!reachOptions.required) return 'Selecione o responsável';
-    return pickedSchoolGroup
-      ? 'Escolha o NRE primeiro'
-      : 'Escolha a escola primeiro';
-  })();
 
   const addToast = useToastStore((state) => state.addToast);
   const [title, setTitle] = useState(
@@ -300,7 +336,7 @@ export const ActionPlanFormModal = (
   const validate = (): FormErrors => {
     const found: FormErrors = {};
     if (!title.trim()) found.title = 'Informe o título do plano';
-    if (reachOptions.required && !pickedReachId) {
+    if (picksReach && !pickedReachId) {
       found.reach = pickedSchoolGroup
         ? 'Escolha o NRE do plano'
         : 'Escolha a escola do plano';
@@ -327,7 +363,7 @@ export const ActionPlanFormModal = (
       saved = await updateActionPlan(apiClient, current.id, changes);
     }
     if (
-      picksResponsible &&
+      (picksResponsible || creatorToHandBack) &&
       responsibleId &&
       responsibleId !== current.responsible?.userInstitutionId
     ) {
@@ -407,7 +443,7 @@ export const ActionPlanFormModal = (
           <Button
             size="small"
             onClick={handleSubmit}
-            disabled={saving || reachOptions.loading}
+            disabled={saving || reachOptions.loading || needsReportFilter}
           >
             {plan ? 'Salvar' : 'Criar plano'}
           </Button>
@@ -433,28 +469,41 @@ export const ActionPlanFormModal = (
           value={description}
           onChange={(event) => setDescription(event.target.value)}
         />
-        {reachOptions.required && (
+        {picksReach && (
           <ReachField
             options={reachOptions}
             value={pickedReachId}
-            onChange={(id) => {
-              // Who may hold the plan changes with its school or NRE
-              setPickedReachId(id);
-              setResponsibleId('');
-            }}
+            onChange={setPickedReachId}
             errorMessage={errors.reach}
           />
         )}
-        {picksResponsible && (
+        {needsReportFilter && (
+          <Alert
+            action="warning"
+            variant="outline"
+            description={
+              pickedSchoolGroup
+                ? 'Este relatório reúne mais de um NRE. Filtre um só NRE para criar o plano.'
+                : 'Este relatório reúne mais de uma escola. Filtre uma só escola para criar o plano.'
+            }
+          />
+        )}
+        {picksResponsible && !needsReportFilter && (
           <ResponsibleField
-            key={`${schoolId ?? ''}:${schoolGroupId ?? ''}`}
             apiClient={apiClient}
             schoolId={schoolId}
             schoolGroupId={schoolGroupId}
-            enabled={reachKnown}
-            disabledPlaceholder={reachPlaceholder}
+            enabled={!reachOptions.loading}
             allowSelf={!plan}
             current={plan?.responsible ?? null}
+            value={responsibleId}
+            onChange={setResponsibleId}
+          />
+        )}
+        {creatorToHandBack && (
+          <HandBackField
+            current={plan?.responsible ?? null}
+            creator={creatorToHandBack}
             value={responsibleId}
             onChange={setResponsibleId}
           />

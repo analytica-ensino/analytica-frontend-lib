@@ -30,6 +30,18 @@ const FOUND_BY_SEARCH = {
 
 const ASSISTANT_ORIGIN = { ...ORIGIN, type: 'ASSISTANT' as const };
 
+/** A regional manager's NREs, when they have several */
+const NRES = [
+  { id: 'group-a', name: 'NRE Apucarana' },
+  { id: 'group-b', name: 'NRE Curitiba' },
+];
+
+/** A unit manager's schools, when they have several */
+const SCHOOLS = [
+  { id: 'school-a', name: 'Escola Estadual João da Silva' },
+  { id: 'school-b', name: 'Escola do Bairro' },
+];
+
 const NRE_MANAGERS = [
   {
     userInstitutionId: 'ui-general',
@@ -422,17 +434,58 @@ describe('ActionPlanFormModal (create)', () => {
     });
   });
 
-  it('asks a regional manager of several NREs for the NRE, then offers who sees it (AE-3387)', async () => {
+  it('asks to filter a report spanning several NREs or schools to one first (AE-3387)', async () => {
+    const cases = [
+      {
+        options: { ...NO_REACH_PICK, required: true, schoolGroups: NRES },
+        notice:
+          'Este relatório reúne mais de um NRE. Filtre um só NRE para criar o plano.',
+      },
+      {
+        options: { ...NO_REACH_PICK, required: true, schools: SCHOOLS },
+        notice:
+          'Este relatório reúne mais de uma escola. Filtre uma só escola para criar o plano.',
+      },
+    ];
+    for (const { options, notice } of cases) {
+      const api = fakeApi({ '/action-plans/reach-options': options });
+      const { unmount } = render(
+        <ActionPlanFormModal
+          mode="create"
+          apiClient={api}
+          isManager
+          origin={ORIGIN}
+          onClose={jest.fn()}
+          onSaved={jest.fn()}
+        />
+      );
+
+      // The report's cut says whose data the plan is, so "Ver origem" opens
+      // the same data for the responsible: the form does not narrow it
+      expect(await screen.findByText(notice)).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Criar plano' })
+      ).toBeDisabled();
+      for (const field of ['NRE', 'Escola', 'Responsável']) {
+        expect(
+          screen.queryByRole('button', { name: field })
+        ).not.toBeInTheDocument();
+      }
+      expect(api.get).not.toHaveBeenCalledWith(
+        '/action-plans/assignees',
+        expect.anything()
+      );
+      unmount();
+    }
+  });
+
+  it('picks the NRE of an assistant draft for a regional manager of several NREs (AE-3387)', async () => {
     const api = fakeApi({
       '/action-plans/reach-options': {
+        ...NO_REACH_PICK,
         required: true,
-        schools: [],
-        schoolGroups: [
-          { id: 'group-a', name: 'NRE Apucarana' },
-          { id: 'group-b', name: 'NRE Curitiba' },
-        ],
+        schoolGroups: NRES,
       },
-      '/action-plans/assignees': NRE_MANAGERS,
     });
     const deadline = todayInSaoPaulo();
     render(
@@ -440,7 +493,7 @@ describe('ActionPlanFormModal (create)', () => {
         mode="create"
         apiClient={api}
         isManager
-        origin={ORIGIN}
+        origin={ASSISTANT_ORIGIN}
         onClose={jest.fn()}
         onSaved={jest.fn()}
       />
@@ -448,57 +501,39 @@ describe('ActionPlanFormModal (create)', () => {
 
     await fill(deadline);
     const nre = await screen.findByRole('button', { name: 'NRE' });
-    // Who may hold the plan waits for its NRE
-    expect(screen.getByRole('button', { name: 'Responsável' })).toBeDisabled();
     expect(
-      screen.getByRole('button', { name: 'Responsável' })
-    ).toHaveTextContent('Escolha o NRE primeiro');
+      screen.queryByRole('button', { name: 'Responsável' })
+    ).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
     expect(screen.getByText('Escolha o NRE do plano')).toBeInTheDocument();
     expect(api.post).not.toHaveBeenCalled();
-    expect(api.get).not.toHaveBeenCalledWith(
-      '/action-plans/assignees',
-      expect.anything()
-    );
 
     fireEvent.click(nre);
     fireEvent.click(
       await screen.findByRole('option', { name: 'NRE Curitiba' })
     );
-    const picker = screen.getByRole('button', { name: 'Responsável' });
-    await waitFor(() => expect(picker).toBeEnabled());
-    fireEvent.click(picker);
-    fireEvent.click(
-      await screen.findByRole('option', {
-        name: 'Carla Dias · Gestor Regional',
-      })
-    );
     await userEvent.click(screen.getByRole('button', { name: 'Criar plano' }));
 
-    expect(api.get).toHaveBeenCalledWith('/action-plans/assignees', {
-      params: { schoolGroupId: 'group-b' },
-    });
     expect(api.post).toHaveBeenCalledWith('/action-plans', {
       title: 'Reforçar frações',
       description: 'Com o 6º ano',
       deadline,
-      origin: ORIGIN,
-      responsibleUserInstitutionId: 'ui-regional',
+      origin: ASSISTANT_ORIGIN,
       schoolGroupId: 'group-b',
     });
+    expect(api.get).not.toHaveBeenCalledWith(
+      '/action-plans/assignees',
+      expect.anything()
+    );
   });
 
-  it('asks a unit manager of several schools for the school (AE-3387)', async () => {
+  it('picks the school of an assistant draft for a unit manager of several schools (AE-3387)', async () => {
     const api = fakeApi({
       '/action-plans/reach-options': {
+        ...NO_REACH_PICK,
         required: true,
-        schools: [
-          { id: 'school-a', name: 'Escola Estadual João da Silva' },
-          { id: 'school-b', name: 'Escola do Bairro' },
-        ],
-        schoolGroups: [],
+        schools: SCHOOLS,
       },
-      '/action-plans/assignees': ASSIGNEES,
     });
     const deadline = todayInSaoPaulo();
     render(
@@ -506,7 +541,7 @@ describe('ActionPlanFormModal (create)', () => {
         mode="create"
         apiClient={api}
         isManager
-        origin={ORIGIN}
+        origin={ASSISTANT_ORIGIN}
         onClose={jest.fn()}
         onSaved={jest.fn()}
       />
@@ -528,7 +563,7 @@ describe('ActionPlanFormModal (create)', () => {
       title: 'Reforçar frações',
       description: 'Com o 6º ano',
       deadline,
-      origin: ORIGIN,
+      origin: ASSISTANT_ORIGIN,
       schoolId: 'school-a',
     });
   });
@@ -634,6 +669,10 @@ describe('ActionPlanFormModal (create)', () => {
 });
 
 describe('ActionPlanFormModal (edit)', () => {
+  beforeAll(() => {
+    Element.prototype.scrollIntoView = jest.fn();
+  });
+
   it('offers no responsible on an assistant draft, which stays with its creator (AE-3387)', () => {
     const api = fakeApi({});
     render(
@@ -641,7 +680,13 @@ describe('ActionPlanFormModal (edit)', () => {
         mode="edit"
         apiClient={api}
         isManager
-        plan={fullPlan({ origin: ASSISTANT_ORIGIN })}
+        plan={fullPlan({
+          origin: ASSISTANT_ORIGIN,
+          responsible: {
+            userInstitutionId: 'ui-manager',
+            name: 'Carlos Silva',
+          },
+        })}
         onClose={jest.fn()}
         onSaved={jest.fn()}
       />
@@ -653,6 +698,37 @@ describe('ActionPlanFormModal (edit)', () => {
     expect(
       screen.queryByRole('button', { name: 'Responsável' })
     ).not.toBeInTheDocument();
+    expect(api.get).not.toHaveBeenCalled();
+  });
+
+  it('hands an older assistant draft held by someone else back to its creator only (AE-3387)', async () => {
+    const api = fakeApi({});
+    const onSaved = jest.fn();
+    render(
+      <ActionPlanFormModal
+        mode="edit"
+        apiClient={api}
+        isManager
+        plan={fullPlan({ origin: ASSISTANT_ORIGIN })}
+        onClose={jest.fn()}
+        onSaved={onSaved}
+      />
+    );
+
+    const picker = screen.getByRole('button', { name: 'Responsável' });
+    expect(picker).toHaveTextContent('Ana Souza');
+    fireEvent.click(picker);
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    fireEvent.click(
+      screen.getByRole('option', { name: 'Carlos Silva (quem criou o plano)' })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Salvar' }));
+
+    await waitFor(() => expect(onSaved).toHaveBeenCalled());
+    expect(api.patch).toHaveBeenCalledWith('/action-plans/plan-1/responsible', {
+      responsibleUserInstitutionId: 'ui-manager',
+    });
+    // Nobody else is offered, so no one is fetched
     expect(api.get).not.toHaveBeenCalled();
   });
 });
