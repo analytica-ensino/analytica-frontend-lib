@@ -11,4 +11,7 @@ export { MathCoverIconReadingFluency } from './MathCoverIconReadingFluency';
 export { NextIconReadingFluency } from './NextIconReadingFluency';
 export { TicoVoiceIconReadingFluency } from './TicoVoiceIconReadingFluency';
 export { VideosIconReadingFluency } from './VideosIconReadingFluency';
+export { LettersIconReadingFluency } from './LettersIconReadingFluency';
+export { NumbersIconReadingFluency } from './NumbersIconReadingFluency';
+export { LibraryIconReadingFluency } from './LibraryIconReadingFluency';
 export type { ReadingFluencyIconProps } from './types';

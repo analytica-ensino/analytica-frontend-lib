@@ -43,8 +43,8 @@ describe('ModeToggleReadingFluency', () => {
     const contar = screen.getByRole('radio', { name: 'Contar' });
     expect(contar).toHaveAttribute('aria-checked', 'true');
     expect(ler).toHaveAttribute('aria-checked', 'false');
-    expect(contar).toHaveClass('bg-secondary-400', 'text-secondary-700');
-    expect(ler).toHaveClass('bg-secondary-500', 'text-secondary-100');
+    expect(contar).toHaveClass('bg-secondary-400');
+    expect(ler).toHaveClass('bg-secondary-500');
   });
 
   it('keeps only the selected mode in the Tab order (roving tabindex)', () => {
@@ -95,29 +95,38 @@ describe('ModeToggleReadingFluency', () => {
     expect(onChange).not.toHaveBeenCalled();
   });
 
-  it('uses the inline layout (icon beside the label) by default', () => {
+  it('shows only the icons, the label naming each mode (AE-3391)', () => {
+    renderToggle();
+
+    const ler = screen.getByRole('radio', { name: 'Ler' });
+    expect(ler).toHaveTextContent('');
+    expect(ler).toHaveAttribute('title', 'Ler');
+    expect(screen.queryByText('Ler')).not.toBeInTheDocument();
+  });
+
+  it('uses the inline layout, 48px circles, by default', () => {
     renderToggle();
 
     expect(screen.getByRole('radiogroup')).toHaveClass(
       'rounded-full',
       'bg-secondary-500',
-      'p-1'
+      'gap-2.5'
     );
     expect(screen.getByRole('radio', { name: 'Ler' })).toHaveClass(
-      'h-10',
-      'flex-row'
+      'size-12',
+      'rounded-full'
     );
   });
 
-  it('stacks the icon over the label in the stacked layout', () => {
+  it('uses 58px circles and the 3D edge in the stacked layout, as wide as its modes', () => {
     renderToggle({ layout: 'stacked' });
 
     const group = screen.getByRole('radiogroup');
-    expect(group).toHaveClass('w-[214px]', 'gap-4');
+    expect(group).not.toHaveClass('w-[214px]');
     expect(group.className).toContain('inset_0px_-4px_0px_0px_#38A65C');
     expect(screen.getByRole('radio', { name: 'Ler' })).toHaveClass(
-      'size-[57px]',
-      'flex-col'
+      'size-[58px]',
+      'rounded-full'
     );
   });
 

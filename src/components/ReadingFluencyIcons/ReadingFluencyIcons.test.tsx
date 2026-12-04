@@ -14,6 +14,9 @@ import {
   NextIconReadingFluency,
   TicoVoiceIconReadingFluency,
   VideosIconReadingFluency,
+  LettersIconReadingFluency,
+  NumbersIconReadingFluency,
+  LibraryIconReadingFluency,
 } from './index';
 import type { ReadingFluencyIconProps } from './types';
 
@@ -79,6 +82,21 @@ const ICONS: Array<{
     name: 'NextIconReadingFluency',
     Icon: NextIconReadingFluency,
     defaultSize: 24,
+  },
+  {
+    name: 'LettersIconReadingFluency',
+    Icon: LettersIconReadingFluency,
+    defaultSize: 32,
+  },
+  {
+    name: 'NumbersIconReadingFluency',
+    Icon: NumbersIconReadingFluency,
+    defaultSize: 32,
+  },
+  {
+    name: 'LibraryIconReadingFluency',
+    Icon: LibraryIconReadingFluency,
+    defaultSize: 32,
   },
 ];
 
@@ -284,5 +302,39 @@ describe.each([
       node.getAttribute('id')
     );
     firstIds.forEach((id) => expect(secondIds).not.toContain(id));
+  });
+});
+
+describe.each([
+  { name: 'LettersIconReadingFluency', Icon: LettersIconReadingFluency },
+  { name: 'NumbersIconReadingFluency', Icon: NumbersIconReadingFluency },
+])('$name shadow filter ids', ({ Icon }) => {
+  it('points every shadow at a filter of its own, with no colon in the id', () => {
+    const { container } = render(<Icon />);
+
+    const filterIds = Array.from(container.querySelectorAll('filter')).map(
+      (filter) => filter.getAttribute('id') as string
+    );
+    const used = Array.from(container.querySelectorAll('g[filter]')).map(
+      (group) => group.getAttribute('filter')
+    );
+
+    expect(filterIds.length).toBeGreaterThan(0);
+    filterIds.forEach((id) => expect(id).not.toContain(':'));
+    expect(used).toEqual(filterIds.map((id) => `url(#${id})`));
+  });
+
+  it('gives each instance distinct filter ids (the menu renders twice)', () => {
+    const { container } = render(
+      <div>
+        <Icon />
+        <Icon />
+      </div>
+    );
+
+    const ids = Array.from(container.querySelectorAll('filter')).map((filter) =>
+      filter.getAttribute('id')
+    );
+    expect(new Set(ids).size).toBe(ids.length);
   });
 });
