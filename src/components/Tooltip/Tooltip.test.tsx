@@ -270,7 +270,9 @@ describe('Tooltip', () => {
       const tooltip = screen.getByRole('tooltip');
       expect(tooltip).toHaveClass('absolute');
       expect(tooltip).toHaveClass('z-50');
-      expect(tooltip).toHaveClass('whitespace-nowrap');
+      expect(tooltip).toHaveClass('w-max');
+      expect(tooltip).toHaveClass('whitespace-normal');
+      expect(tooltip).toHaveClass('max-w-[min(20rem,calc(100vw-1rem))]');
       expect(tooltip).toHaveClass('px-4');
       expect(tooltip).toHaveClass('py-2');
       expect(tooltip).toHaveClass('rounded-lg');
@@ -483,6 +485,65 @@ describe('Tooltip', () => {
       fireEvent.keyDown(document, { key: 'Escape' });
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
       expect(trigger).not.toHaveAttribute('aria-describedby');
+    });
+  });
+
+  describe('Portal — inside the viewport', () => {
+    /** Places the trigger and sizes the tooltip (jsdom viewport: 1024×768). */
+    const layout = (trigger: { left: number; top: number }) => {
+      jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({
+          left: trigger.left,
+          right: trigger.left + 40,
+          top: trigger.top,
+          bottom: trigger.top + 20,
+          width: 40,
+          height: 20,
+          x: trigger.left,
+          y: trigger.top,
+          toJSON: () => ({}),
+        });
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(600);
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(40);
+    };
+
+    const open = () => {
+      render(
+        <Tooltip content="Um texto longo" usePortal>
+          <span>Gatilho</span>
+        </Tooltip>
+      );
+      fireEvent.mouseEnter(
+        screen.getByText('Gatilho').parentElement as HTMLElement
+      );
+      return screen.getByRole('tooltip');
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('stays centered on the trigger when it fits', () => {
+      layout({ left: 500, top: 300 });
+      expect(open()).toHaveStyle({ left: '220px', top: '252px' });
+    });
+
+    it('moves off the left edge instead of starting off-screen', () => {
+      layout({ left: 20, top: 300 });
+      expect(open()).toHaveStyle({ left: '8px' });
+    });
+
+    it('moves off the right edge', () => {
+      layout({ left: 1000, top: 300 });
+      expect(open()).toHaveStyle({ left: '416px' });
+    });
+
+    it('opens below when there is no room above', () => {
+      layout({ left: 500, top: 10 });
+      expect(open()).toHaveStyle({ top: '38px' });
     });
   });
 });

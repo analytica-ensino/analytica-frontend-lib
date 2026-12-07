@@ -87,15 +87,30 @@ const toRow = (plan: ActionPlanSummary): ActionPlanRow => ({
 });
 
 /**
- * A text cell of the table (title, school, responsible). The column's
- * `max-w-*` caps it so "Status" and the actions show without horizontal
- * scroll (AE-3393); a longer text is cut and shown whole in the tooltip.
- *
- * @param value - The cell value
- * @returns The cell text, truncated to the column
+ * Caps of the text columns, so "Status" and the actions show without
+ * horizontal scroll (AE-3393). They go on the cell, which holds them when the
+ * table is short of room, and on the text, because a table with room to
+ * spare spreads it over the cells past their `max-w`.
  */
-const renderPlanText = (value: unknown) => (
-  <TruncatedText color="text-text-800" tooltipOnlyWhenTruncated>
+const TEXT_COLUMN_MAX_WIDTH = {
+  title: 'max-w-[280px]',
+  school: 'max-w-[220px]',
+  responsible: 'max-w-[180px]',
+} as const;
+
+/**
+ * A text cell of the table (title, school, responsible): cut at the column's
+ * cap and shown whole in the tooltip.
+ *
+ * @param maxWidth - The column's `max-w-*` class
+ * @returns The cell renderer
+ */
+const renderPlanText = (maxWidth: string) => (value: unknown) => (
+  <TruncatedText
+    color="text-text-800"
+    className={maxWidth}
+    tooltipOnlyWhenTruncated
+  >
     {typeof value === 'string' ? value : ''}
   </TruncatedText>
 );
@@ -219,22 +234,22 @@ export const ActionPlanList = ({
       {
         key: 'title',
         label: 'Título',
-        className: 'max-w-[280px]',
-        render: renderPlanText,
+        className: TEXT_COLUMN_MAX_WIDTH.title,
+        render: renderPlanText(TEXT_COLUMN_MAX_WIDTH.title),
       },
       {
         key: ACTION_PLAN_SORT.SCHOOL,
         label: 'Escola',
         sortable: true,
-        className: 'max-w-[220px]',
-        render: renderPlanText,
+        className: TEXT_COLUMN_MAX_WIDTH.school,
+        render: renderPlanText(TEXT_COLUMN_MAX_WIDTH.school),
       },
       {
         key: ACTION_PLAN_SORT.RESPONSIBLE,
         label: 'Responsável',
         sortable: isManager,
-        className: 'max-w-[180px]',
-        render: renderPlanText,
+        className: TEXT_COLUMN_MAX_WIDTH.responsible,
+        render: renderPlanText(TEXT_COLUMN_MAX_WIDTH.responsible),
       },
       {
         key: ACTION_PLAN_SORT.STATUS,

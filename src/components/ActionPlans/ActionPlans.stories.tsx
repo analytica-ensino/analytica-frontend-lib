@@ -44,17 +44,31 @@ const STATUSES: ActionPlanStatus[] = [
   'CANCELED',
 ];
 
-const makePlans = (): ActionPlan[] =>
+/** Texts the table has to cut (AE-3393): a title of about 150 characters */
+const LONG_TITLE =
+  'Recompor as habilidades de leitura e interpretação de texto das turmas do 9º ano com oficinas semanais e acompanhamento individual até o simulado de junho';
+const LONG_SCHOOL = {
+  id: 'school-long',
+  name: 'Escola Estadual de Ensino Fundamental e Médio Professora Maria Aparecida dos Santos Oliveira',
+};
+const LONG_PERSON = {
+  userInstitutionId: 'ui-long',
+  name: 'Maria Eduarda Albuquerque Cavalcanti de Vasconcelos',
+};
+
+const makePlans = (long = false): ActionPlan[] =>
   Array.from({ length: 12 }, (_, index) => ({
     id: `plan-${index + 1}`,
-    title: `Plano ${index + 1}: reforçar frações com o 6º ano`,
+    title: long
+      ? LONG_TITLE
+      : `Plano ${index + 1}: reforçar frações com o 6º ano`,
     description:
       'Revisar os conteúdos com menor taxa de acerto nos simulados e acompanhar as turmas por quatro semanas.',
     status: STATUSES[index % 4],
     deadline: `2026-${String((index % 12) + 1).padStart(2, '0')}-12`,
     late: index % 4 < 2 && index < 6,
-    ...reachOf(index),
-    responsible: PEOPLE[index % 3],
+    ...(long ? { school: LONG_SCHOOL, schoolGroup: null } : reachOf(index)),
+    responsible: long ? LONG_PERSON : PEOPLE[index % 3],
     createdBy: index % 2 ? PEOPLE[1] : PEOPLE[0],
     completedAt: null,
     createdAt: '2026-05-01T12:00:00.000Z',
@@ -99,9 +113,9 @@ const HISTORY: ActionPlanEvent[] = [
 ];
 
 /** An in-memory backend for the stories. */
-const useFakeApi = (empty = false): BaseApiClient =>
+const useFakeApi = (empty = false, long = false): BaseApiClient =>
   useMemo(() => {
-    const plans = empty ? [] : makePlans();
+    const plans = empty ? [] : makePlans(long);
     const wrap = <T,>(data: unknown) =>
       Promise.resolve({ data: { message: 'ok', data } as T });
     const findPlan = (url: string) =>
@@ -140,7 +154,7 @@ const useFakeApi = (empty = false): BaseApiClient =>
       },
       delete: <T,>() => wrap<T>(null),
     };
-  }, [empty]);
+  }, [empty, long]);
 
 export const List: Story<{ isManager: boolean }> = ({ isManager }) => {
   const apiClient = useFakeApi();
@@ -158,6 +172,23 @@ export const List: Story<{ isManager: boolean }> = ({ isManager }) => {
   );
 };
 List.args = { isManager: true };
+
+/** Long titles, schools and names: the table cuts them and fits (AE-3393). */
+export const ListLongTexts: Story = () => {
+  const apiClient = useFakeApi(false, true);
+  const [tab, setTab] = useState<ActionPlanListTab>('created');
+  return (
+    <div className="bg-background-50 p-6">
+      <ActionPlanList
+        apiClient={apiClient}
+        isManager
+        tab={tab}
+        onTabChange={setTab}
+        onOpenPlan={(id) => console.info('open', id)}
+      />
+    </div>
+  );
+};
 
 export const EmptyList: Story = () => {
   const apiClient = useFakeApi(true);

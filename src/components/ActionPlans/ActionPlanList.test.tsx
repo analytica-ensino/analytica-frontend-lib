@@ -167,9 +167,10 @@ describe('ActionPlanList', () => {
     expect(title.closest('td')).toHaveClass('max-w-[280px]');
     expect(school.closest('td')).toHaveClass('max-w-[220px]');
     expect(responsible.closest('td')).toHaveClass('max-w-[180px]');
-    for (const cell of [title, school, responsible]) {
-      expect(cell).toHaveClass('truncate');
-    }
+    // The text keeps the cap too: a table with room to spare widens the cells
+    expect(title).toHaveClass('truncate', 'max-w-[280px]');
+    expect(school).toHaveClass('truncate', 'max-w-[220px]');
+    expect(responsible).toHaveClass('truncate', 'max-w-[180px]');
 
     await userEvent.hover(responsible);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
