@@ -4,6 +4,7 @@ import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle';
 import Text from '../Text/Text';
 import Button from '../Button/Button';
 import EmptyState from '../EmptyState/EmptyState';
+import { TruncatedText } from '../TruncatedText/TruncatedText';
 import { Menu, MenuContent, MenuItem } from '../Menu/Menu';
 import {
   TableProvider,
@@ -84,6 +85,35 @@ const toRow = (plan: ActionPlanSummary): ActionPlanRow => ({
   responsible: plan.responsible?.name ?? '—',
   status: plan.status,
 });
+
+/**
+ * Caps of the text columns, so "Status" and the actions show without
+ * horizontal scroll (AE-3393). They go on the cell, which holds them when the
+ * table is short of room, and on the text, because a table with room to
+ * spare spreads it over the cells past their `max-w`.
+ */
+const TEXT_COLUMN_MAX_WIDTH = {
+  title: 'max-w-[280px]',
+  school: 'max-w-[220px]',
+  responsible: 'max-w-[180px]',
+} as const;
+
+/**
+ * A text cell of the table (title, school, responsible): cut at the column's
+ * cap and shown whole in the tooltip.
+ *
+ * @param maxWidth - The column's `max-w-*` class
+ * @returns The cell renderer
+ */
+const renderPlanText = (maxWidth: string) => (value: unknown) => (
+  <TruncatedText
+    color="text-text-800"
+    className={maxWidth}
+    tooltipOnlyWhenTruncated
+  >
+    {typeof value === 'string' ? value : ''}
+  </TruncatedText>
+);
 
 const EMPTY_STATES: Record<
   ActionPlanListTab,
@@ -204,15 +234,22 @@ export const ActionPlanList = ({
       {
         key: 'title',
         label: 'Título',
-        render: (_, row) => (
-          <span className="line-clamp-2 break-words">{row.title}</span>
-        ),
+        className: TEXT_COLUMN_MAX_WIDTH.title,
+        render: renderPlanText(TEXT_COLUMN_MAX_WIDTH.title),
       },
-      { key: ACTION_PLAN_SORT.SCHOOL, label: 'Escola', sortable: true },
+      {
+        key: ACTION_PLAN_SORT.SCHOOL,
+        label: 'Escola',
+        sortable: true,
+        className: TEXT_COLUMN_MAX_WIDTH.school,
+        render: renderPlanText(TEXT_COLUMN_MAX_WIDTH.school),
+      },
       {
         key: ACTION_PLAN_SORT.RESPONSIBLE,
         label: 'Responsável',
         sortable: isManager,
+        className: TEXT_COLUMN_MAX_WIDTH.responsible,
+        render: renderPlanText(TEXT_COLUMN_MAX_WIDTH.responsible),
       },
       {
         key: ACTION_PLAN_SORT.STATUS,

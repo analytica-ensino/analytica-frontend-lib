@@ -90,8 +90,38 @@ const computePortalCoords = (
   }
 };
 
+/** The least room the portal tooltip keeps from the viewport edges. */
+const VIEWPORT_MARGIN_PX = 8;
+
+/**
+ * Keeps the portal tooltip inside the viewport: moves it sideways off an
+ * edge and, when "top" or "bottom" has no room, opens on the other side.
+ * A long text centered on a trigger near the edge used to start off-screen.
+ */
+const fitPortalCoords = (
+  coords: { top: number; left: number },
+  triggerRect: DOMRect,
+  position: TooltipPosition,
+  tooltipRect: { width: number; height: number }
+): { top: number; left: number } => {
+  const maxLeft = window.innerWidth - tooltipRect.width - VIEWPORT_MARGIN_PX;
+  const maxTop = window.innerHeight - tooltipRect.height - VIEWPORT_MARGIN_PX;
+  let { top } = coords;
+  if (position === 'top' && top < VIEWPORT_MARGIN_PX) {
+    top = triggerRect.bottom + TOOLTIP_GAP_PX;
+  } else if (position === 'bottom' && top > maxTop) {
+    top = triggerRect.top - tooltipRect.height - TOOLTIP_GAP_PX;
+  }
+  return {
+    top: Math.max(VIEWPORT_MARGIN_PX, Math.min(top, maxTop)),
+    left: Math.max(VIEWPORT_MARGIN_PX, Math.min(coords.left, maxLeft)),
+  };
+};
+
+// `w-max` keeps a short text on one line; the `max-w` makes a long one wrap
+// instead of running past the viewport.
 const TOOLTIP_CONTENT_CLASSES = cn(
-  'whitespace-nowrap',
+  'w-max max-w-[min(20rem,calc(100vw-1rem))] whitespace-normal break-words',
   'px-4 py-2 rounded-lg',
   'bg-background-dark text-white',
   'text-sm font-medium',
@@ -145,7 +175,14 @@ export function Tooltip({
       width: tooltipRef.current.offsetWidth,
       height: tooltipRef.current.offsetHeight,
     };
-    setCoords(computePortalCoords(triggerRect, position, tooltipRect));
+    setCoords(
+      fitPortalCoords(
+        computePortalCoords(triggerRect, position, tooltipRect),
+        triggerRect,
+        position,
+        tooltipRect
+      )
+    );
   }, [position]);
 
   useLayoutEffect(() => {
@@ -166,9 +203,12 @@ export function Tooltip({
    * SonarQube `S6848`/`jsx-a11y/no-static-element-interactions` rule which
    * fires on static elements (`<span>`/`<div>`) that carry interactive JSX
    * handlers (`onMouseEnter`/`onFocus`/etc.).
+   *
+   * `disabled` is a dependency because a disabled tooltip renders no trigger:
+   * when it turns on later, the listeners must be attached to the new node.
    */
   useEffect(() => {
-    if (!usePortal) return;
+    if (!usePortal || disabled) return;
     const node = triggerRef.current;
     if (!node) return;
 
@@ -185,12 +225,13 @@ export function Tooltip({
       node.removeEventListener('mouseleave', handleClose);
       node.removeEventListener('focusin', handleOpen);
       node.removeEventListener('focusout', handleClose);
+      setOpen(false);
     };
-  }, [usePortal]);
+  }, [usePortal, disabled]);
 
   /** CSS mode: track hover/focus through the DOM API (same reason as above). */
   useEffect(() => {
-    if (usePortal) return;
+    if (usePortal || disabled) return;
     const node = wrapperRef.current;
     if (!node) return;
 
@@ -210,8 +251,10 @@ export function Tooltip({
       node.removeEventListener('mouseleave', handleLeave);
       node.removeEventListener('focusin', handleEnter);
       node.removeEventListener('focusout', handleLeave);
+      setActive(false);
+      setDismissed(false);
     };
-  }, [usePortal]);
+  }, [usePortal, disabled]);
 
   /**
    * WCAG 1.4.13: conteúdo que aparece no hover/foco precisa ser dispensável

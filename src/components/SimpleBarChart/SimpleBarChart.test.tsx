@@ -276,8 +276,8 @@ describe('SimpleBarChart', () => {
       // A column of this chart is a fifth of a card wide; in place, the
       // balloon was bounded by it and broke over three lines.
       expect(balloon.parentElement).toBe(document.body);
-      expect(balloon).toHaveClass('whitespace-nowrap');
-      expect(balloon).not.toHaveClass('whitespace-normal');
+      // `w-max` sizes it to its one line; only a text past the cap wraps
+      expect(balloon).toHaveClass('w-max');
     });
 
     it('lets the caller write the balloon, when "rótulo: valor" is not enough', async () => {
