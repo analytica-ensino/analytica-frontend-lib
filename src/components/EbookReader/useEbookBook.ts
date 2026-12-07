@@ -74,6 +74,11 @@ export interface UseEbookBookOptions {
    * shrinking. Default: {@link PAGE_MIN_HEIGHT}.
    */
   minPageHeight?: number;
+  /**
+   * While true the arrow and page keys leave the pages alone: a dialog over
+   * the book (the Papolê's contents) has the keyboard.
+   */
+  pauseKeyboard?: boolean;
 }
 
 export interface UseEbookBookReturn {
@@ -201,6 +206,7 @@ export const useEbookBook = ({
   onPageChange,
   singlePage = false,
   minPageHeight = PAGE_MIN_HEIGHT,
+  pauseKeyboard = false,
 }: UseEbookBookOptions): UseEbookBookReturn => {
   const template = useMemo(() => parseTemplate(html), [html]);
   const hasBookLayout = template.pages.length > 0;
@@ -499,9 +505,10 @@ export const useEbookBook = ({
     return () => content.removeEventListener('click', onClick);
   }, [contentRef, goTo]);
 
-  // Arrow and page keys turn pages, unless the student is typing somewhere.
+  // Arrow and page keys turn pages, unless the student is typing somewhere
+  // or a dialog over the book has the keyboard.
   useEffect(() => {
-    if (layout !== 'book') return undefined;
+    if (layout !== 'book' || pauseKeyboard) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as Element | null;
       if (
@@ -519,7 +526,7 @@ export const useEbookBook = ({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [layout, next, previous]);
+  }, [layout, next, pauseKeyboard, previous]);
 
   const getVisiblePages = useCallback((): HTMLElement[] => {
     const content = contentRef.current;

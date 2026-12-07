@@ -96,6 +96,68 @@ describe('PapoleEbookContents', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('is a modal dialog', () => {
+    renderContents();
+
+    expect(screen.getByRole('dialog', { name: 'Sumário' })).toHaveAttribute(
+      'aria-modal',
+      'true'
+    );
+  });
+
+  describe('focus', () => {
+    const close = () =>
+      screen.getByRole('button', { name: 'Fechar o sumário' });
+    const entry = (label: string) =>
+      screen.getByRole('button', { name: label });
+
+    it('goes round from the last entry back to the X with Tab', () => {
+      renderContents();
+      const last = entry('Caderno do detetive');
+      last.focus();
+
+      fireEvent.keyDown(last, { key: 'Tab' });
+
+      expect(close()).toHaveFocus();
+    });
+
+    it('goes round from the X back to the last entry with Shift+Tab', () => {
+      renderContents();
+      const first = close();
+      first.focus();
+
+      fireEvent.keyDown(first, { key: 'Tab', shiftKey: true });
+
+      expect(entry('Caderno do detetive')).toHaveFocus();
+    });
+
+    it('lets Tab move as usual between the entries', () => {
+      renderContents();
+      const middle = entry('O caso');
+      middle.focus();
+
+      const moved = fireEvent.keyDown(middle, { key: 'Tab' });
+
+      // Not prevented: the browser moves on to the next entry.
+      expect(moved).toBe(true);
+      expect(entry('O caso')).toHaveFocus();
+    });
+
+    it('brings the focus back in from behind the overlay', () => {
+      render(<button type="button">Atrás</button>);
+      renderContents();
+      const behind = screen.getByRole('button', { name: 'Atrás' });
+      behind.focus();
+
+      fireEvent.keyDown(behind, { key: 'Tab' });
+      expect(close()).toHaveFocus();
+
+      behind.focus();
+      fireEvent.keyDown(behind, { key: 'Tab', shiftKey: true });
+      expect(entry('Caderno do detetive')).toHaveFocus();
+    });
+  });
+
   it('stops listening to Esc once closed', () => {
     const onClose = jest.fn();
     const { unmount } = render(

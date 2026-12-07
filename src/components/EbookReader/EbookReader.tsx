@@ -194,7 +194,7 @@ export const EbookReader = ({
                 className="h-full bg-primary-700 transition-[width]"
                 data-testid="ebook-reader-progress"
                 style={{
-                  width: `${readingProgress(book.pageIndex, book.pageCount)}%`,
+                  width: `${readingProgress(book.pageIndex, book.pageCount, book.spread)}%`,
                 }}
               />
             </div>

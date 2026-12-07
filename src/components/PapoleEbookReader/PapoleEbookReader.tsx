@@ -51,12 +51,15 @@ export { PAPOLE_MIN_PAGE_HEIGHT } from '../EbookReader/bookLayout';
 
 /**
  * Size of the footer's buttons: smaller on phones, the Figma "xl" from `sm`.
+ * The phone size fits the whole footer in 320px, both arrows included: the
+ * library (44), the arrows (2 × 56) and the tools (2 × 52), the gaps (4 × 6)
+ * and the padding (2 × 12) add up to 308px.
  * On a short landscape screen `ebookReader.css` keeps the phone size.
  */
 const ARROW_BUTTON_CLASSES =
-  'papole-ebook-reader__button h-14 w-16 px-0 sm:h-[70px] sm:w-[161px]';
+  'papole-ebook-reader__button h-14 w-14 px-0 sm:h-[70px] sm:w-[161px]';
 const ICON_BUTTON_CLASSES =
-  'papole-ebook-reader__button h-14 w-16 px-0 sm:h-[70px] sm:w-[87px]';
+  'papole-ebook-reader__button h-14 w-13 px-0 sm:h-[70px] sm:w-[87px]';
 
 /**
  * The book reader of the Papolê's library (AE-3392): the same book, page turns
@@ -105,12 +108,17 @@ export const PapoleEbookReader = ({
     initialSection,
     onPageChange,
     minPageHeight: PAPOLE_MIN_PAGE_HEIGHT,
+    // The open contents keep the keyboard: Page Down scrolls the list.
+    pauseKeyboard: contentsOpen,
   });
+  // No audio description switch here: the descriptions are always read,
+  // whatever the student chose in the other readers.
   const narration = useEbookNarration({
     narration: content.narration,
     assetBaseUrl: content.assetBaseUrl,
     contentRef,
     book,
+    alwaysAudioDescription: true,
   });
 
   const isBook = book.layout === 'book';
@@ -177,13 +185,13 @@ export const PapoleEbookReader = ({
             data-testid="papole-ebook-reader-progress"
             className="h-full rounded-[13px] bg-primary-500 shadow-[0_1px_4px_rgba(12,12,13,0.05)] transition-[width]"
             style={{
-              width: `${atBackCover ? 100 : readingProgress(book.pageIndex, book.pageCount)}%`,
+              width: `${readingProgress(book.pageIndex, book.pageCount, book.spread)}%`,
             }}
           />
         </div>
       )}
 
-      <div className="papole-ebook-reader__controls grid min-h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-2 px-4 pb-1 sm:min-h-[88px] sm:px-8">
+      <div className="papole-ebook-reader__controls grid min-h-[72px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-1.5 px-3 pb-1 sm:min-h-[88px] sm:gap-2 sm:px-8">
         <div className="flex justify-start">
           {onBack && (
             <button
@@ -200,7 +208,7 @@ export const PapoleEbookReader = ({
           )}
         </div>
 
-        <div className="papole-ebook-reader__arrows flex items-center gap-2">
+        <div className="papole-ebook-reader__arrows flex items-center gap-1.5 sm:gap-2">
           {canGoBack && (
             <ButtonReadingFluency
               aria-label="Página anterior"
@@ -221,7 +229,7 @@ export const PapoleEbookReader = ({
           )}
         </div>
 
-        <div className="flex items-center justify-end gap-2">
+        <div className="flex items-center justify-end gap-1.5 sm:gap-2">
           {narration.hasNarration && (
             <IconButtonReadingFluency
               aria-label={
@@ -231,7 +239,7 @@ export const PapoleEbookReader = ({
               onClick={narration.toggle}
               className={ICON_BUTTON_CLASSES}
             >
-              <VoiceIconReadingFluency className="papole-ebook-reader__tool-icon h-auto w-11 sm:w-[61px]" />
+              <VoiceIconReadingFluency className="papole-ebook-reader__tool-icon h-auto w-10 sm:w-[61px]" />
             </IconButtonReadingFluency>
           )}
           {book.toc.length > 0 && (
@@ -243,7 +251,7 @@ export const PapoleEbookReader = ({
               onClick={() => setContentsOpen((open) => !open)}
               className={ICON_BUTTON_CLASSES}
             >
-              <ContentsIconReadingFluency className="papole-ebook-reader__tool-icon size-11 sm:size-[61px]" />
+              <ContentsIconReadingFluency className="papole-ebook-reader__tool-icon size-10 sm:size-[61px]" />
             </IconButtonReadingFluency>
           )}
         </div>

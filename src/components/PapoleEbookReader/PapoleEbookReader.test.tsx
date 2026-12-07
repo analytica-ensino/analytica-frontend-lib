@@ -7,6 +7,7 @@ import {
   lastFlip,
   resetEbookDoubles,
 } from '../../testing/ebookReaderDoubles';
+import { AUDIO_DESCRIPTION_STORAGE_KEY } from '../EbookReader/useEbookNarration';
 import PapoleEbookReader, {
   PAPOLE_MIN_PAGE_HEIGHT,
   PAPOLE_READER_LIBRARY_COLOR,
@@ -234,6 +235,52 @@ describe('PapoleEbookReader', () => {
       expect(narration).toHaveAttribute('aria-pressed', 'false');
     });
 
+    it('reads a page that only describes an image, even with the audio description off in the other readers', async () => {
+      localStorage.setItem(AUDIO_DESCRIPTION_STORAGE_KEY, 'off');
+      const play = jest.fn(() => Promise.resolve());
+      jest.spyOn(globalThis, 'Audio').mockImplementation(
+        () =>
+          ({
+            src: '',
+            currentTime: 0,
+            readyState: HTMLMediaElement.HAVE_METADATA,
+            seeking: false,
+            muted: false,
+            play,
+            pause: jest.fn(),
+            removeAttribute: jest.fn(),
+            addEventListener: jest.fn(),
+          }) as unknown as HTMLAudioElement
+      );
+      render(
+        <PapoleEbookReader
+          content={{
+            ...content(),
+            narration: {
+              '3': {
+                section: 'caso',
+                file: 'audio/narration.mp3',
+                start: 0,
+                end: 10,
+                segments: [{ segment: 'p3-1', start: 0, end: 9, ad: true }],
+              },
+            },
+          }}
+          title="Livro"
+        />
+      );
+      initBook();
+      turnTo(3);
+
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Ouvir o livro' }));
+      });
+
+      expect(play).toHaveBeenCalled();
+      expect(localStorage.getItem(AUDIO_DESCRIPTION_STORAGE_KEY)).toBe('off');
+      localStorage.clear();
+    });
+
     it('offers no narration without one', () => {
       render(<PapoleEbookReader content={content()} title="Livro" />);
 
@@ -289,6 +336,21 @@ describe('PapoleEbookReader', () => {
       fireEvent.click(toggle);
 
       expect(screen.queryByRole('dialog', { name: 'Sumário' })).toBeNull();
+    });
+
+    it('keeps the page keys from turning the book behind it', () => {
+      render(<PapoleEbookReader content={content()} title="Livro" />);
+      initBook();
+      turnTo(3);
+      fireEvent.click(screen.getByRole('button', { name: 'Sumário' }));
+
+      fireEvent.keyDown(document, { key: 'PageDown' });
+      fireEvent.keyDown(document, { key: 'ArrowLeft' });
+      expect(lastFlip().index).toBe(3);
+
+      fireEvent.keyDown(document, { key: 'Escape' });
+      fireEvent.keyDown(document, { key: 'PageDown' });
+      expect(lastFlip().index).toBe(5);
     });
 
     it('closes with Esc', () => {

@@ -3,6 +3,26 @@ import { cn } from '../../utils/utils';
 import { CloseButtonReadingFluency } from '../CloseButtonReadingFluency/CloseButtonReadingFluency';
 import type { EbookTocEntry } from '../EbookReader/useEbookBook';
 
+/** What Tab can reach inside the contents. */
+const TAB_STOPS =
+  'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
+
+/**
+ * Keeps Tab and Shift+Tab going round the contents: from the last stop back
+ * to the first and the other way, and back in from anywhere outside.
+ * @param event - The Tab key press
+ * @param dialog - The contents
+ */
+const keepTabInside = (event: KeyboardEvent, dialog: HTMLElement) => {
+  const stops = Array.from(dialog.querySelectorAll<HTMLElement>(TAB_STOPS));
+  const current = stops.findIndex((stop) => stop === document.activeElement);
+  const target = current + (event.shiftKey ? -1 : 1);
+  // Inside and away from the ends, the browser moves the focus as usual.
+  if (current >= 0 && target >= 0 && target < stops.length) return;
+  event.preventDefault();
+  stops.at(event.shiftKey ? -1 : 0)?.focus();
+};
+
 export interface PapoleEbookContentsProps {
   /** Id of the panel, for the toggle's `aria-controls` */
   readonly id: string;
@@ -24,8 +44,9 @@ export interface PapoleEbookContentsProps {
  * On a computer (a wide screen with a mouse) it is a green panel over the
  * bottom right of the reader, above the footer; on tablets and phones, touch
  * screens even when wide, a sheet from the bottom over a dark overlay, which
- * a tap closes. Choosing an entry opens its page. Focus
- * starts on the entry being read, and Esc closes.
+ * a tap closes. Choosing an entry opens its page. Focus starts on the entry
+ * being read and stays inside while it is open (Tab goes round it); Esc
+ * closes. The reader pauses its page keys meanwhile (`pauseKeyboard`).
  */
 export const PapoleEbookContents = ({
   id,
@@ -35,6 +56,7 @@ export const PapoleEbookContents = ({
   onSelect,
   onClose,
 }: PapoleEbookContentsProps) => {
+  const dialogRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLUListElement>(null);
 
   useEffect(() => {
@@ -47,7 +69,11 @@ export const PapoleEbookContents = ({
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onClose();
+      } else if (event.key === 'Tab' && dialogRef.current) {
+        keepTabInside(event, dialogRef.current);
+      }
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
@@ -66,8 +92,10 @@ export const PapoleEbookContents = ({
         onClick={onClose}
       />
       <div
+        ref={dialogRef}
         id={id}
         role="dialog"
+        aria-modal="true"
         aria-label="Sumário"
         className="relative flex max-h-[80dvh] w-full max-w-[600px] flex-col gap-4 rounded-t-[50px] bg-secondary-500 px-6 pt-4 pb-8 shadow-[0_0_20px_rgba(38,38,38,0.1)] lg:pointer-fine:max-h-[60dvh] lg:pointer-fine:w-[412px] lg:pointer-fine:rounded-[50px]"
       >

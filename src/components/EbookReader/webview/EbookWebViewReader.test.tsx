@@ -8,6 +8,7 @@ import {
   resetEbookDoubles,
 } from '../../../testing/ebookReaderDoubles';
 import type { EbookNarration } from '../types';
+import { AUDIO_DESCRIPTION_STORAGE_KEY } from '../useEbookNarration';
 import type { EbookWebViewBridge, EbookWebViewListener } from './bridge';
 import {
   EBOOK_WEBVIEW_COMMAND,
@@ -245,6 +246,22 @@ describe('EbookWebViewReader', () => {
     });
   });
 
+  it('reports the end of the book, complete, when the back cover shares the last spread', () => {
+    const { bridge, send, lastState } = fakeBridge();
+    render(<EbookWebViewReader content={content()} bridge={bridge} />);
+    initBook();
+
+    // Seven pages: the last spread shows page 5 beside the back cover.
+    send({ type: EBOOK_WEBVIEW_COMMAND.GO_TO, target: 'ficha' });
+
+    expect(lastState()).toMatchObject({
+      pageIndex: 5,
+      pageLabel: '5 de 5',
+      canGoForward: false,
+      progress: 100,
+    });
+  });
+
   it('switches between the book and the scroll layouts', () => {
     const { bridge, send, lastState } = fakeBridge();
     render(<EbookWebViewReader content={content()} bridge={bridge} />);
@@ -301,6 +318,25 @@ describe('EbookWebViewReader', () => {
 
     send({ type: EBOOK_WEBVIEW_COMMAND.TOGGLE_AUDIO_DESCRIPTION });
     expect(lastState()?.withAudioDescription).toBe(false);
+  });
+
+  it("always reads the image descriptions in the Papolê's, keeping the library reader's choice", () => {
+    localStorage.setItem(AUDIO_DESCRIPTION_STORAGE_KEY, 'off');
+    const { bridge, send, lastState } = fakeBridge();
+    render(
+      <EbookWebViewReader
+        content={{ ...content(), narration: NARRATION }}
+        variant={EBOOK_WEBVIEW_VARIANT.PAPOLE}
+        bridge={bridge}
+      />
+    );
+    initBook();
+    expect(lastState()?.withAudioDescription).toBe(true);
+
+    send({ type: EBOOK_WEBVIEW_COMMAND.TOGGLE_AUDIO_DESCRIPTION });
+
+    expect(lastState()?.withAudioDescription).toBe(true);
+    expect(localStorage.getItem(AUDIO_DESCRIPTION_STORAGE_KEY)).toBe('off');
   });
 
   it('leaves opening a book to the app', () => {

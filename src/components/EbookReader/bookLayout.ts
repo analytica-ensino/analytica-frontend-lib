@@ -117,10 +117,20 @@ export const pageLabel = (
 
 /**
  * Reading progress for the bar under the controls, from the first to the
- * last page.
+ * last page. The back cover on screen is the end of the book, 100%, also
+ * when it shares the last spread (after an odd number of pages): the same
+ * criterion that hides the "next" arrow.
  * @param index - Index of the current page
  * @param count - Number of pages
+ * @param spread - Two pages side by side
  * @returns Percentage, 0–100
  */
-export const readingProgress = (index: number, count: number): number =>
-  count > 1 ? Math.round((100 * index) / (count - 1)) : 0;
+export const readingProgress = (
+  index: number,
+  count: number,
+  spread: boolean
+): number => {
+  if (count <= 1) return 0;
+  if (showsBackCover(index, count, spread)) return 100;
+  return Math.round((100 * index) / (count - 1));
+};

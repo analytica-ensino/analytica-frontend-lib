@@ -122,14 +122,25 @@ describe('pageLabel', () => {
 
 describe('readingProgress', () => {
   it.each([
-    [0, 0],
-    [13, 52],
-    [25, 100],
-  ])('page %i is %i%% of the book', (index, expected) => {
-    expect(readingProgress(index, COUNT)).toBe(expected);
+    [0, false, 0],
+    [13, false, 52],
+    [13, true, 52],
+    [23, true, 92],
+    [25, false, 100],
+  ])(
+    'page %i with spread=%s is %i%% of the book',
+    (index, spread, expected) => {
+      expect(readingProgress(index, COUNT, spread)).toBe(expected);
+    }
+  );
+
+  it('is complete when the back cover shares the last spread', () => {
+    // Seven pages: cover, [1,2], [3,4], [5,6]: the back cover is page 6.
+    expect(readingProgress(5, 7, true)).toBe(100);
+    expect(readingProgress(5, 7, false)).toBe(83);
   });
 
   it('is zero for a single page', () => {
-    expect(readingProgress(0, 1)).toBe(0);
+    expect(readingProgress(0, 1, true)).toBe(0);
   });
 });

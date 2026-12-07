@@ -77,11 +77,14 @@ export const EbookWebViewReader = ({
     minPageHeight: isPapole ? PAPOLE_MIN_PAGE_HEIGHT : PAGE_MIN_HEIGHT,
   });
 
+  // The app's Papolê has no audio description switch: the descriptions are
+  // always read, whatever the student chose in the library reader.
   const narration = useEbookNarration({
     narration: content.narration,
     assetBaseUrl: content.assetBaseUrl,
     contentRef,
     book,
+    alwaysAudioDescription: isPapole,
   });
 
   // Commands act on the reader as it is when they arrive.
@@ -126,7 +129,7 @@ export const EbookWebViewReader = ({
     pageCount: book.pageCount,
     spread: book.spread,
     pageLabel: pageLabel(book.pageIndex, book.pageCount, book.spread),
-    progress: readingProgress(book.pageIndex, book.pageCount),
+    progress: readingProgress(book.pageIndex, book.pageCount, book.spread),
     canGoBack: book.pageIndex > 0,
     canGoForward:
       book.pageIndex < book.pageCount - 1 &&
