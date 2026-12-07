@@ -131,16 +131,17 @@ describe('PapoleEbookContents', () => {
       expect(entry('Caderno do detetive')).toHaveFocus();
     });
 
-    it('lets Tab move as usual between the entries', () => {
+    it('moves Tab itself between the entries, since Safari skips buttons', () => {
       renderContents();
       const middle = entry('O caso');
       middle.focus();
 
-      const moved = fireEvent.keyDown(middle, { key: 'Tab' });
+      const notPrevented = fireEvent.keyDown(middle, { key: 'Tab' });
+      expect(notPrevented).toBe(false);
+      expect(entry('Os suspeitos')).toHaveFocus();
 
-      // Not prevented: the browser moves on to the next entry.
-      expect(moved).toBe(true);
-      expect(entry('O caso')).toHaveFocus();
+      fireEvent.keyDown(entry('Os suspeitos'), { key: 'Tab', shiftKey: true });
+      expect(middle).toHaveFocus();
     });
 
     it('brings the focus back in from behind the overlay', () => {

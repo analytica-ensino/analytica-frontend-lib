@@ -8,19 +8,21 @@ const TAB_STOPS =
   'button:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])';
 
 /**
- * Keeps Tab and Shift+Tab going round the contents: from the last stop back
- * to the first and the other way, and back in from anywhere outside.
+ * Moves the focus to the next stop of the contents, or to the previous one
+ * with Shift, going round at the ends and back in from anywhere outside. The
+ * contents move it themselves on every Tab: Safari's Tab skips buttons by
+ * default, so leaving it to the browser lets the focus out.
  * @param event - The Tab key press
  * @param dialog - The contents
  */
-const keepTabInside = (event: KeyboardEvent, dialog: HTMLElement) => {
+const moveTab = (event: KeyboardEvent, dialog: HTMLElement) => {
   const stops = Array.from(dialog.querySelectorAll<HTMLElement>(TAB_STOPS));
-  const current = stops.findIndex((stop) => stop === document.activeElement);
-  const target = current + (event.shiftKey ? -1 : 1);
-  // Inside and away from the ends, the browser moves the focus as usual.
-  if (current >= 0 && target >= 0 && target < stops.length) return;
+  const step = event.shiftKey ? -1 : 1;
+  let index = stops.findIndex((stop) => stop === document.activeElement);
+  // From outside, Tab lands on the first stop and Shift+Tab on the last.
+  if (index < 0) index = event.shiftKey ? 0 : -1;
   event.preventDefault();
-  stops.at(event.shiftKey ? -1 : 0)?.focus();
+  stops[(index + step + stops.length) % stops.length]?.focus();
 };
 
 export interface PapoleEbookContentsProps {
@@ -34,7 +36,7 @@ export interface PapoleEbookContentsProps {
   readonly activeTarget?: string;
   /** Opens the page of an entry; the panel closes after it */
   readonly onSelect: (target: string) => void;
-  /** The X, Esc and a tap outside the sheet */
+  /** The X, Esc and a tap outside the contents */
   readonly onClose: () => void;
 }
 
@@ -43,10 +45,12 @@ export interface PapoleEbookContentsProps {
  *
  * On a computer (a wide screen with a mouse) it is a green panel over the
  * bottom right of the reader, above the footer; on tablets and phones, touch
- * screens even when wide, a sheet from the bottom over a dark overlay, which
- * a tap closes. Choosing an entry opens its page. Focus starts on the entry
- * being read and stays inside while it is open (Tab goes round it); Esc
- * closes. The reader pauses its page keys meanwhile (`pauseKeyboard`).
+ * screens even when wide, a sheet from the bottom. Either way it is modal:
+ * an overlay (dark under the sheet, clear under the panel) keeps the reader
+ * out of reach and a tap on it closes the contents. Choosing an entry opens
+ * its page. Focus starts on the entry being read and stays inside while it
+ * is open (Tab goes round it); Esc closes. The reader pauses its page keys
+ * meanwhile (`pauseKeyboard`).
  */
 export const PapoleEbookContents = ({
   id,
@@ -72,7 +76,7 @@ export const PapoleEbookContents = ({
       if (event.key === 'Escape') {
         onClose();
       } else if (event.key === 'Tab' && dialogRef.current) {
-        keepTabInside(event, dialogRef.current);
+        moveTab(event, dialogRef.current);
       }
     };
     document.addEventListener('keydown', onKeyDown);
@@ -80,24 +84,28 @@ export const PapoleEbookContents = ({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center lg:pointer-fine:absolute lg:pointer-fine:inset-auto lg:pointer-fine:right-[14px] lg:pointer-fine:bottom-[86px] lg:pointer-fine:block">
-      {/* The overlay of the sheet: a tap closes it. The X is the way for
-          the keyboard and screen readers, so this one stays out of both. */}
+    <>
+      {/* The overlay over the whole screen, dark under the sheet and clear
+          under the panel: the reader stays out of reach and a tap closes
+          the contents. The X is the way for the keyboard and screen
+          readers, so this one stays out of both. */}
       <button
         type="button"
         tabIndex={-1}
         aria-hidden="true"
         data-testid="papole-ebook-contents-backdrop"
-        className="absolute inset-0 cursor-default bg-black/50 lg:pointer-fine:hidden"
+        className="fixed inset-0 z-40 cursor-default bg-black/50 lg:pointer-fine:bg-transparent"
         onClick={onClose}
       />
+      {/* The sheet sits at the bottom of the screen; the panel, over the
+          reader's bottom right (the reader is its positioned parent). */}
       <div
         ref={dialogRef}
         id={id}
         role="dialog"
         aria-modal="true"
         aria-label="Sumário"
-        className="relative flex max-h-[80dvh] w-full max-w-[600px] flex-col gap-4 rounded-t-[50px] bg-secondary-500 px-6 pt-4 pb-8 shadow-[0_0_20px_rgba(38,38,38,0.1)] lg:pointer-fine:max-h-[60dvh] lg:pointer-fine:w-[412px] lg:pointer-fine:rounded-[50px]"
+        className="fixed inset-x-0 bottom-0 z-50 mx-auto flex max-h-[80dvh] w-full max-w-[600px] flex-col gap-4 rounded-t-[50px] bg-secondary-500 px-6 pt-4 pb-8 shadow-[0_0_20px_rgba(38,38,38,0.1)] lg:pointer-fine:absolute lg:pointer-fine:inset-x-auto lg:pointer-fine:right-[14px] lg:pointer-fine:bottom-[86px] lg:pointer-fine:mx-0 lg:pointer-fine:max-h-[60dvh] lg:pointer-fine:w-[412px] lg:pointer-fine:rounded-[50px]"
       >
         <div className="flex justify-end">
           <CloseButtonReadingFluency
@@ -131,6 +139,6 @@ export const PapoleEbookContents = ({
           })}
         </ul>
       </div>
-    </div>
+    </>
   );
 };
