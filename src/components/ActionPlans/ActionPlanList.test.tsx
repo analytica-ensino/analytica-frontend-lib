@@ -146,6 +146,38 @@ describe('ActionPlanList', () => {
     ).toBeInTheDocument();
   });
 
+  it('caps title, school and responsible, with the whole text in a tooltip only when cut', async () => {
+    const longTitle =
+      'Recompor as habilidades de leitura das turmas do 9º ano até o simulado de junho';
+    jest
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent === longTitle ? 600 : 100;
+      });
+    jest
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(100);
+    setup({}, [summary({ title: longTitle })]);
+
+    const title = await screen.findByText(longTitle);
+    const row = title.closest('tr') as HTMLElement;
+    const school = within(row).getByText('Escola Estadual João da Silva');
+    const responsible = within(row).getByText('Ana Souza');
+
+    expect(title.closest('td')).toHaveClass('max-w-[280px]');
+    expect(school.closest('td')).toHaveClass('max-w-[220px]');
+    expect(responsible.closest('td')).toHaveClass('max-w-[180px]');
+    for (const cell of [title, school, responsible]) {
+      expect(cell).toHaveClass('truncate');
+    }
+
+    await userEvent.hover(responsible);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    await userEvent.hover(title);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(longTitle);
+    jest.restoreAllMocks();
+  });
+
   it('opens a plan from its row', async () => {
     const { onOpenPlan } = setup();
 

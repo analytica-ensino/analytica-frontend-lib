@@ -166,9 +166,12 @@ export function Tooltip({
    * SonarQube `S6848`/`jsx-a11y/no-static-element-interactions` rule which
    * fires on static elements (`<span>`/`<div>`) that carry interactive JSX
    * handlers (`onMouseEnter`/`onFocus`/etc.).
+   *
+   * `disabled` is a dependency because a disabled tooltip renders no trigger:
+   * when it turns on later, the listeners must be attached to the new node.
    */
   useEffect(() => {
-    if (!usePortal) return;
+    if (!usePortal || disabled) return;
     const node = triggerRef.current;
     if (!node) return;
 
@@ -185,12 +188,13 @@ export function Tooltip({
       node.removeEventListener('mouseleave', handleClose);
       node.removeEventListener('focusin', handleOpen);
       node.removeEventListener('focusout', handleClose);
+      setOpen(false);
     };
-  }, [usePortal]);
+  }, [usePortal, disabled]);
 
   /** CSS mode: track hover/focus through the DOM API (same reason as above). */
   useEffect(() => {
-    if (usePortal) return;
+    if (usePortal || disabled) return;
     const node = wrapperRef.current;
     if (!node) return;
 
@@ -210,8 +214,10 @@ export function Tooltip({
       node.removeEventListener('mouseleave', handleLeave);
       node.removeEventListener('focusin', handleEnter);
       node.removeEventListener('focusout', handleLeave);
+      setActive(false);
+      setDismissed(false);
     };
-  }, [usePortal]);
+  }, [usePortal, disabled]);
 
   /**
    * WCAG 1.4.13: conteúdo que aparece no hover/foco precisa ser dispensável

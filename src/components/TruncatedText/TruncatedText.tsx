@@ -1,5 +1,5 @@
 import type { ComponentPropsWithoutRef, ElementType, ReactNode } from 'react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Tooltip } from '../Tooltip/Tooltip';
 import { cn } from '../../utils/utils';
 
@@ -82,6 +82,8 @@ type BaseProps = {
   className?: string;
   /** Additional class names for the tooltip wrapper. */
   wrapperClassName?: string;
+  /** Shows the tooltip only while the text is cut (default: false, always shows). */
+  tooltipOnlyWhenTruncated?: boolean;
 };
 
 /**
@@ -116,18 +118,22 @@ export const TruncatedText = <T extends ElementType = 'span'>({
   color = 'text-text-950',
   className,
   wrapperClassName,
+  tooltipOnlyWhenTruncated = false,
   as,
   ...rest
 }: TruncatedTextProps<T>) => {
   const Component: ElementType = as ?? 'span';
-  const textRef = useRef<HTMLElement>(null);
+  // O nó fica em estado, não em ref: com `tooltipOnlyWhenTruncated`, o Tooltip
+  // desligado devolve o texto sem o wrapper, então cortar ou deixar de cortar
+  // remonta o elemento, e a medição precisa passar a observar o nó novo.
+  const [textNode, setTextNode] = useState<HTMLElement | null>(null);
   const [isTruncated, setIsTruncated] = useState(false);
 
   // Só o texto cortado entra na ordem do Tab: é a única forma de quem usa
   // teclado chegar ao tooltip com o texto completo. Texto inteiro na tela não
   // precisa de parada de foco extra (seria um Tab vazio).
   useLayoutEffect(() => {
-    const node = textRef.current;
+    const node = textNode;
     if (!node) return;
     const measure = () => setIsTruncated(node.scrollWidth > node.clientWidth);
     measure();
@@ -135,7 +141,7 @@ export const TruncatedText = <T extends ElementType = 'span'>({
     const observer = new ResizeObserver(measure);
     observer.observe(node);
     return () => observer.disconnect();
-  }, [children]);
+  }, [textNode, children]);
 
   const resolvedTooltipContent =
     tooltipContent ?? (typeof children === 'string' ? children : '');
@@ -144,12 +150,14 @@ export const TruncatedText = <T extends ElementType = 'span'>({
     <Tooltip
       content={resolvedTooltipContent}
       position={tooltipPosition}
-      disabled={!resolvedTooltipContent}
+      disabled={
+        !resolvedTooltipContent || (tooltipOnlyWhenTruncated && !isTruncated)
+      }
       usePortal
       className={cn('inline-flex min-w-0 max-w-full', wrapperClassName)}
     >
       <Component
-        ref={textRef}
+        ref={setTextNode}
         tabIndex={isTruncated && resolvedTooltipContent ? 0 : undefined}
         className={cn(
           'font-primary truncate block min-w-0 max-w-full',

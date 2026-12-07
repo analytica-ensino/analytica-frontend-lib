@@ -81,6 +81,65 @@ describe('Tooltip', () => {
 
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
     });
+
+    it('opens on hover once enabled after starting disabled (portal)', () => {
+      const { rerender } = render(
+        <Tooltip content="Tooltip text" disabled usePortal>
+          <span>Hover me</span>
+        </Tooltip>
+      );
+      rerender(
+        <Tooltip content="Tooltip text" usePortal>
+          <span>Hover me</span>
+        </Tooltip>
+      );
+
+      fireEvent.mouseEnter(
+        screen.getByText('Hover me').parentElement as HTMLElement
+      );
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Tooltip text');
+    });
+
+    it('closes with Escape once enabled after starting disabled (CSS)', () => {
+      const { rerender, container } = render(
+        <Tooltip content="Tooltip text" disabled>
+          <span>Hover me</span>
+        </Tooltip>
+      );
+      rerender(
+        <Tooltip content="Tooltip text">
+          <span>Hover me</span>
+        </Tooltip>
+      );
+
+      fireEvent.mouseEnter(container.firstChild as HTMLElement);
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(screen.getByRole('tooltip')).toHaveClass('!invisible');
+    });
+
+    it('does not reopen by itself when enabled again after closing while open', () => {
+      const { rerender } = render(
+        <Tooltip content="Tooltip text" usePortal>
+          <span>Hover me</span>
+        </Tooltip>
+      );
+      fireEvent.mouseEnter(
+        screen.getByText('Hover me').parentElement as HTMLElement
+      );
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+
+      rerender(
+        <Tooltip content="Tooltip text" disabled usePortal>
+          <span>Hover me</span>
+        </Tooltip>
+      );
+      rerender(
+        <Tooltip content="Tooltip text" usePortal>
+          <span>Hover me</span>
+        </Tooltip>
+      );
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
   });
 
   describe('Position variants', () => {

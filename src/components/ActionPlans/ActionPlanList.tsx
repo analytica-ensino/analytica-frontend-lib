@@ -4,6 +4,7 @@ import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle';
 import Text from '../Text/Text';
 import Button from '../Button/Button';
 import EmptyState from '../EmptyState/EmptyState';
+import { TruncatedText } from '../TruncatedText/TruncatedText';
 import { Menu, MenuContent, MenuItem } from '../Menu/Menu';
 import {
   TableProvider,
@@ -84,6 +85,20 @@ const toRow = (plan: ActionPlanSummary): ActionPlanRow => ({
   responsible: plan.responsible?.name ?? '—',
   status: plan.status,
 });
+
+/**
+ * A text cell of the table (title, school, responsible). The column's
+ * `max-w-*` caps it so "Status" and the actions show without horizontal
+ * scroll (AE-3393); a longer text is cut and shown whole in the tooltip.
+ *
+ * @param value - The cell value
+ * @returns The cell text, truncated to the column
+ */
+const renderPlanText = (value: unknown) => (
+  <TruncatedText color="text-text-800" tooltipOnlyWhenTruncated>
+    {typeof value === 'string' ? value : ''}
+  </TruncatedText>
+);
 
 const EMPTY_STATES: Record<
   ActionPlanListTab,
@@ -204,15 +219,22 @@ export const ActionPlanList = ({
       {
         key: 'title',
         label: 'Título',
-        render: (_, row) => (
-          <span className="line-clamp-2 break-words">{row.title}</span>
-        ),
+        className: 'max-w-[280px]',
+        render: renderPlanText,
       },
-      { key: ACTION_PLAN_SORT.SCHOOL, label: 'Escola', sortable: true },
+      {
+        key: ACTION_PLAN_SORT.SCHOOL,
+        label: 'Escola',
+        sortable: true,
+        className: 'max-w-[220px]',
+        render: renderPlanText,
+      },
       {
         key: ACTION_PLAN_SORT.RESPONSIBLE,
         label: 'Responsável',
         sortable: isManager,
+        className: 'max-w-[180px]',
+        render: renderPlanText,
       },
       {
         key: ACTION_PLAN_SORT.STATUS,

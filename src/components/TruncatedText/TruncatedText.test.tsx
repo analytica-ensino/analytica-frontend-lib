@@ -174,3 +174,71 @@ describe('TruncatedText — foco só quando cortado', () => {
     expect(screen.getByText('Sem ref')).not.toHaveAttribute('tabindex');
   });
 });
+
+describe('TruncatedText — tooltipOnlyWhenTruncated', () => {
+  const setSizes = (scrollWidth: number, clientWidth: number) => {
+    jest
+      .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+      .mockReturnValue(scrollWidth);
+    jest
+      .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+      .mockReturnValue(clientWidth);
+  };
+
+  afterEach(() => jest.restoreAllMocks());
+
+  it('has no tooltip while the text fits', () => {
+    setSizes(100, 100);
+    const { container } = render(
+      <TruncatedText tooltipOnlyWhenTruncated>História</TruncatedText>
+    );
+
+    expect(container.querySelector('.inline-flex')).not.toBeInTheDocument();
+    fireEvent.mouseEnter(screen.getByText('História'));
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+  });
+
+  it('shows the whole text in the tooltip when it is cut', () => {
+    setSizes(300, 100);
+    const { container } = render(
+      <TruncatedText tooltipOnlyWhenTruncated>
+        Linguagens, Códigos e suas Tecnologias
+      </TruncatedText>
+    );
+
+    hoverTrigger(container);
+    expect(screen.getByRole('tooltip')).toHaveTextContent(
+      'Linguagens, Códigos e suas Tecnologias'
+    );
+  });
+
+  it('keeps measuring the element after the tooltip comes and goes', () => {
+    const observed: Element[] = [];
+    let callback: () => void = () => undefined;
+    const original = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = jest.fn((cb: () => void) => {
+      callback = cb;
+      return {
+        observe: (node: Element) => observed.push(node),
+        disconnect: jest.fn(),
+        unobserve: jest.fn(),
+      };
+    }) as unknown as typeof ResizeObserver;
+
+    setSizes(100, 100);
+    const { container } = render(
+      <TruncatedText tooltipOnlyWhenTruncated>Texto</TruncatedText>
+    );
+
+    setSizes(300, 100);
+    act(() => callback());
+    expect(container.querySelector('.inline-flex')).toBeInTheDocument();
+    expect(observed.at(-1)).toBe(screen.getByText('Texto'));
+
+    setSizes(100, 100);
+    act(() => callback());
+    expect(container.querySelector('.inline-flex')).not.toBeInTheDocument();
+    expect(observed.at(-1)).toBe(screen.getByText('Texto'));
+    globalThis.ResizeObserver = original;
+  });
+});
