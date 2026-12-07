@@ -40,12 +40,28 @@ export const EBOOK_WEBVIEW_EVENT = {
 /** Theme of the book; the app passes its own. */
 export type EbookWebViewTheme = 'light' | 'dark';
 
+/** Which reader the book sits in. */
+export const EBOOK_WEBVIEW_VARIANT = {
+  /** The library's reader: the book on the page's own background */
+  DEFAULT: 'default',
+  /**
+   * The Papolê's reader (AE-3392): the book on the app's green, seen through
+   * the page, with the shorter pages that fit a phone on its side.
+   */
+  PAPOLE: 'papole',
+} as const;
+
+export type EbookWebViewVariant =
+  (typeof EBOOK_WEBVIEW_VARIANT)[keyof typeof EBOOK_WEBVIEW_VARIANT];
+
 export interface EbookWebViewOpenCommand {
   type: typeof EBOOK_WEBVIEW_COMMAND.OPEN;
   content: EbookContent;
   /** Section (`data-section`) to open at: where the student left off */
   initialSection?: string;
   theme?: EbookWebViewTheme;
+  /** Default: {@link EBOOK_WEBVIEW_VARIANT.DEFAULT} */
+  variant?: EbookWebViewVariant;
 }
 
 export type EbookWebViewCommand =

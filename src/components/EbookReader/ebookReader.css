@@ -97,3 +97,89 @@
 .ebook-content[data-ds-typography] a:hover {
   color: var(--color-primary-700);
 }
+
+/*
+ * Papolê reader (AE-3392): the book sits on the reader's green, as in the
+ * Figma. The book's CSS paints `.ebook-content` as the table behind its
+ * pages; the variant's selector outranks it, and the pages keep their own
+ * colors.
+ */
+.ebook-reader[data-variant='papole'] .ebook-content.ebook-reader__stage {
+  background: transparent;
+}
+
+/*
+ * Papolê reader on a short landscape screen (a phone on its side): the label,
+ * the progress and the footer would leave the book a strip. The footer turns
+ * into a rail at the right of the book (the library on top, the arrows and,
+ * under them, the parrot and the contents at the bottom, under the thumb and
+ * clear of the middle of the edge, where the platform's accessibility buttons
+ * float), the controls keep the phone size and the book keeps the height. The
+ * rail keeps out of the notch.
+ */
+@media (orientation: landscape) and (max-height: 500px) {
+  .ebook-reader[data-variant='papole'] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+
+  .ebook-reader[data-variant='papole'] > .papole-ebook-reader__label {
+    grid-area: 1 / 1;
+    min-height: 1rem;
+    padding-top: 0.5rem;
+    font-size: 1rem;
+  }
+
+  .ebook-reader[data-variant='papole'] > .ebook-reader__frame {
+    grid-area: 2 / 1;
+  }
+
+  .ebook-reader[data-variant='papole'] > .papole-ebook-reader__progress {
+    grid-area: 3 / 1;
+    margin: 0 1rem 0.5rem;
+  }
+
+  .ebook-reader[data-variant='papole']
+    .ebook-content
+    .ebook-reader__content
+    > main {
+    padding: 0.5rem;
+  }
+
+  .ebook-reader[data-variant='papole'] > .papole-ebook-reader__controls {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    grid-template-columns: auto;
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    justify-items: center;
+    min-height: 0;
+    padding: 0.5rem max(0.75rem, env(safe-area-inset-right)) 0.5rem 0.75rem;
+  }
+
+  .ebook-reader[data-variant='papole']
+    > .papole-ebook-reader__controls
+    > .papole-ebook-reader__arrows {
+    align-self: end;
+  }
+
+  .papole-ebook-reader__button {
+    width: 4rem;
+    height: 3.5rem;
+  }
+
+  .papole-ebook-reader__back {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .papole-ebook-reader__back-icon {
+    width: 2.5rem;
+    height: 2.5rem;
+  }
+
+  .papole-ebook-reader__tool-icon {
+    width: 2.75rem;
+    height: auto;
+  }
+}

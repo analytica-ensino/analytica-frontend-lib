@@ -11,6 +11,7 @@ import type { EbookWebViewBridge, EbookWebViewListener } from './bridge';
 import {
   EBOOK_WEBVIEW_COMMAND,
   EBOOK_WEBVIEW_EVENT,
+  EBOOK_WEBVIEW_VARIANT,
   type EbookWebViewCommand,
 } from './protocol';
 import { EbookWebViewApp } from './EbookWebViewApp';
@@ -64,6 +65,22 @@ describe('EbookWebViewApp', () => {
     expect(container.querySelector('.ebook-content')).toHaveAttribute(
       'data-theme',
       'dark'
+    );
+  });
+
+  it('opens the book in the reader the app asks for', () => {
+    const { bridge, send } = fakeBridge();
+    const { container } = render(<EbookWebViewApp bridge={bridge} />);
+
+    send({
+      type: EBOOK_WEBVIEW_COMMAND.OPEN,
+      content: content(),
+      variant: EBOOK_WEBVIEW_VARIANT.PAPOLE,
+    });
+
+    expect(container.querySelector('.ebook-reader')).toHaveAttribute(
+      'data-variant',
+      'papole'
     );
   });
 

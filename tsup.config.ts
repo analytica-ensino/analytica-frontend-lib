@@ -213,6 +213,8 @@ export default defineConfig({
     'TeacherGuide/index': 'src/components/TeacherGuide/index.ts',
     // The "Biblioteca de vídeos" of the teacher and the manager (AE-3382).
     'PapoleVideoLibrary/index': 'src/components/PapoleVideoLibrary/index.ts',
+    // The book reader of the Papolê's library, for the student (AE-3392).
+    'PapoleEbookReader/index': 'src/components/PapoleEbookReader/index.ts',
     // The "Planos de ação" of the teacher and the manager (AE-3366).
     'ActionPlans/index': 'src/components/ActionPlans/index.ts',
     // What the reports need to offer "Criar plano" without the whole area

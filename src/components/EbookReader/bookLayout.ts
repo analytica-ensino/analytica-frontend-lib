@@ -1,9 +1,16 @@
 /** Book pages are portrait, 2:3. */
 export const PAGE_RATIO = 1.5;
 
-/** Shortest and tallest page, in pixels. */
+/** Shortest (by default) and tallest page, in pixels. */
 export const PAGE_MIN_HEIGHT = 320;
 export const PAGE_MAX_HEIGHT = 900;
+
+/**
+ * Shortest page of the Papolê's book (AE-3392). Lower than the default: on a
+ * phone on its side the whole page fits the screen, smaller, instead of
+ * scrolling inside it.
+ */
+export const PAPOLE_MIN_PAGE_HEIGHT = 240;
 
 /** Space kept around the book inside the reader, in pixels. */
 export const BOOK_GUTTER = 32;
@@ -24,15 +31,17 @@ export interface BookSize {
  * @param width - Width available for the book, in pixels
  * @param height - Height available for the book, in pixels
  * @param allowSpread - False keeps one page on screen, whatever the space
+ * @param minHeight - Shortest page: on a shorter space the book scrolls
  * @returns Page size and whether to show a spread
  */
 export const measureBook = (
   width: number,
   height: number,
-  allowSpread = true
+  allowSpread = true,
+  minHeight = PAGE_MIN_HEIGHT
 ): BookSize => {
   const available = width - BOOK_GUTTER;
-  const tallest = Math.max(PAGE_MIN_HEIGHT, Math.min(height, PAGE_MAX_HEIGHT));
+  const tallest = Math.max(minHeight, Math.min(height, PAGE_MAX_HEIGHT));
   const pageWidth = Math.floor(tallest / PAGE_RATIO);
   if (allowSpread && available >= 2 * pageWidth) {
     return {
@@ -50,8 +59,10 @@ export const measureBook = (
 };
 
 /**
- * Indexes of the pages on screen. A spread shows two pages, except for the
- * covers, which are shown alone.
+ * Indexes of the pages on screen. A spread shows two pages, paired as
+ * page-flip pairs them: the cover alone, then two by two. After an even
+ * number of pages the back cover is alone; after an odd one it shares the
+ * last spread with the last page.
  * @param index - Index of the current page (page-flip's `getCurrentPageIndex`)
  * @param count - Number of pages, covers included
  * @param spread - Two pages side by side
@@ -61,14 +72,29 @@ export const visiblePages = (
   count: number,
   spread: boolean
 ): number[] => {
-  const showsTwo =
-    spread && index > 0 && index < count - 1 && index + 1 < count - 1;
+  const showsTwo = spread && index > 0 && index < count - 1;
   return showsTwo ? [index, index + 1] : [index];
 };
 
 /**
+ * Whether the back cover is on screen: the end of the book, where there is
+ * no next page. It is not always the current page: after an odd number of
+ * pages it sits beside the last one.
+ * @param index - Index of the current page
+ * @param count - Number of pages, covers included
+ * @param spread - Two pages side by side
+ */
+export const showsBackCover = (
+  index: number,
+  count: number,
+  spread: boolean
+): boolean =>
+  count > 1 && visiblePages(index, count, spread).includes(count - 1);
+
+/**
  * Counter shown between the arrows: "Capa", "1–2 de 24", "3 de 24",
- * "Contracapa". Covers are not counted.
+ * "Contracapa". Covers are not counted, also when the back cover shares the
+ * last spread ("23 de 23").
  * @param index - Index of the current page
  * @param count - Number of pages, covers included
  * @param spread - Two pages side by side
@@ -81,7 +107,9 @@ export const pageLabel = (
   if (index === 0) return 'Capa';
   if (index === count - 1) return 'Contracapa';
   const inner = count - 2;
-  const pages = visiblePages(index, count, spread);
+  const pages = visiblePages(index, count, spread).filter(
+    (page) => page <= inner
+  );
   return pages.length === 2
     ? `${pages[0]}–${pages[1]} de ${inner}`
     : `${index} de ${inner}`;

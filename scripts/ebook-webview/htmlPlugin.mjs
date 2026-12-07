@@ -43,7 +43,8 @@ const pageHtml = (script, styles) =>
     '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${CONTENT_SECURITY_POLICY}">`,
     '<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">',
-    `<style>html,body,#root{height:100%;margin:0}body{overflow:hidden;background:#fff;-webkit-tap-highlight-color:transparent}${styles}</style>`,
+    // The Papolê's book sits on the app's green: the page lets it through.
+    `<style>html,body,#root{height:100%;margin:0}body{overflow:hidden;background:#fff;-webkit-tap-highlight-color:transparent}html[data-variant="papole"] body{background:transparent}${styles}</style>`,
     '</head>',
     '<body>',
     '<div id="root"></div>',

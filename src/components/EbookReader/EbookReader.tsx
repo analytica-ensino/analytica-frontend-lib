@@ -1,7 +1,7 @@
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useThemeStore } from '../../store/themeStore';
 import { cn } from '../../utils/utils';
-import { pageLabel, readingProgress } from './bookLayout';
+import { pageLabel, readingProgress, showsBackCover } from './bookLayout';
 import { EbookNarrationControls } from './EbookNarrationControls';
 import { EbookReaderControls } from './EbookReaderControls';
 import { EbookReaderDetails } from './EbookReaderDetails';
@@ -214,7 +214,10 @@ export const EbookReader = ({
         showPaging={isBook}
         pageLabel={pageLabel(book.pageIndex, book.pageCount, book.spread)}
         canGoBack={book.pageIndex > 0}
-        canGoForward={book.pageIndex < book.pageCount - 1}
+        canGoForward={
+          book.pageIndex < book.pageCount - 1 &&
+          !showsBackCover(book.pageIndex, book.pageCount, book.spread)
+        }
         onPrevious={book.previous}
         onNext={book.next}
         toc={isCompact ? [] : book.toc}

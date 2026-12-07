@@ -12,6 +12,7 @@ import type { EbookWebViewBridge, EbookWebViewListener } from './bridge';
 import {
   EBOOK_WEBVIEW_COMMAND,
   EBOOK_WEBVIEW_EVENT,
+  EBOOK_WEBVIEW_VARIANT,
   type EbookWebViewCommand,
   type EbookWebViewEvent,
 } from './protocol';
@@ -129,6 +130,57 @@ describe('EbookWebViewReader', () => {
       'data-theme',
       'light'
     );
+  });
+
+  describe('variant', () => {
+    /** A phone on its side: wide and short. */
+    const onAShortScreen = () => {
+      jest
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(844);
+      jest
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockReturnValue(280);
+    };
+
+    it("lets the app's green through and fits the pages to a short screen in the Papolê's", () => {
+      onAShortScreen();
+      const { bridge } = fakeBridge();
+      const { container } = render(
+        <EbookWebViewReader
+          content={content()}
+          variant={EBOOK_WEBVIEW_VARIANT.PAPOLE}
+          bridge={bridge}
+        />
+      );
+
+      expect(container.querySelector('.ebook-reader')).toHaveAttribute(
+        'data-variant',
+        'papole'
+      );
+      expect(document.documentElement).toHaveAttribute(
+        'data-variant',
+        'papole'
+      );
+      expect(lastFlip().settings.height).toBe(279);
+    });
+
+    it('keeps the library reader as it was without one', () => {
+      onAShortScreen();
+      const { bridge } = fakeBridge();
+      const { container } = render(
+        <EbookWebViewReader content={content()} bridge={bridge} />
+      );
+
+      expect(container.querySelector('.ebook-reader')).not.toHaveAttribute(
+        'data-variant'
+      );
+      expect(document.documentElement).toHaveAttribute(
+        'data-variant',
+        'default'
+      );
+      expect(lastFlip().settings.height).toBe(319);
+    });
   });
 
   it('tells the app where the book is once it opens', () => {

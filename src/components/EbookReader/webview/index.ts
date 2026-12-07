@@ -22,6 +22,7 @@ export {
   EBOOK_WEBVIEW_BRIDGE,
   EBOOK_WEBVIEW_COMMAND,
   EBOOK_WEBVIEW_EVENT,
+  EBOOK_WEBVIEW_VARIANT,
 } from './protocol';
 export type {
   EbookWebViewCommand,
@@ -29,6 +30,7 @@ export type {
   EbookWebViewOpenCommand,
   EbookWebViewState,
   EbookWebViewTheme,
+  EbookWebViewVariant,
 } from './protocol';
 export type {
   EbookContent,
