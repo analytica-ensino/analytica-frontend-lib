@@ -13,5 +13,10 @@ export { TicoVoiceIconReadingFluency } from './TicoVoiceIconReadingFluency';
 export { VideosIconReadingFluency } from './VideosIconReadingFluency';
 export { LettersIconReadingFluency } from './LettersIconReadingFluency';
 export { NumbersIconReadingFluency } from './NumbersIconReadingFluency';
-export { LibraryIconReadingFluency } from './LibraryIconReadingFluency';
+export {
+  LibraryIconReadingFluency,
+  LIBRARY_ICON_DEFAULT_COLOR,
+} from './LibraryIconReadingFluency';
+export type { LibraryIconReadingFluencyProps } from './LibraryIconReadingFluency';
+export { ContentsIconReadingFluency } from './ContentsIconReadingFluency';
 export type { ReadingFluencyIconProps } from './types';

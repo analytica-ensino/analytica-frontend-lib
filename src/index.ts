@@ -1011,8 +1011,12 @@ export {
   LettersIconReadingFluency,
   NumbersIconReadingFluency,
   LibraryIconReadingFluency,
+  ContentsIconReadingFluency,
 } from './components/ReadingFluencyIcons';
-export type { ReadingFluencyIconProps } from './components/ReadingFluencyIcons';
+export type {
+  ReadingFluencyIconProps,
+  LibraryIconReadingFluencyProps,
+} from './components/ReadingFluencyIcons';
 export { ModeToggleReadingFluency } from './components/ModeToggleReadingFluency/ModeToggleReadingFluency';
 export type {
   ModeToggleReadingFluencyProps,

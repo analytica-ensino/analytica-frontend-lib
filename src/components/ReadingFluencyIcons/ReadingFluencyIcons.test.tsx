@@ -17,6 +17,8 @@ import {
   LettersIconReadingFluency,
   NumbersIconReadingFluency,
   LibraryIconReadingFluency,
+  LIBRARY_ICON_DEFAULT_COLOR,
+  ContentsIconReadingFluency,
 } from './index';
 import type { ReadingFluencyIconProps } from './types';
 
@@ -98,6 +100,11 @@ const ICONS: Array<{
     Icon: LibraryIconReadingFluency,
     defaultSize: 32,
   },
+  {
+    name: 'ContentsIconReadingFluency',
+    Icon: ContentsIconReadingFluency,
+    defaultSize: 61,
+  },
 ];
 
 describe.each(ICONS)('$name', ({ name, Icon, defaultSize }) => {
@@ -132,6 +139,63 @@ describe.each(ICONS)('$name', ({ name, Icon, defaultSize }) => {
 
   it('exposes the correct displayName', () => {
     expect((Icon as FC & { displayName?: string }).displayName).toBe(name);
+  });
+});
+
+describe('LibraryIconReadingFluency book color', () => {
+  const bookFills = (container: HTMLElement) =>
+    Array.from(container.querySelectorAll('[fill]'))
+      .map((node) => node.getAttribute('fill'))
+      .filter(
+        (fill) => fill === LIBRARY_ICON_DEFAULT_COLOR || fill === '#EF99A4'
+      );
+
+  it('paints the book in the menu purple by default', () => {
+    const { container } = render(<LibraryIconReadingFluency />);
+
+    expect(bookFills(container).length).toBeGreaterThan(0);
+    expect(new Set(bookFills(container))).toEqual(
+      new Set([LIBRARY_ICON_DEFAULT_COLOR])
+    );
+  });
+
+  it('paints the book in the given color, as the reader does in pink', () => {
+    const { container } = render(
+      <LibraryIconReadingFluency bookColor="#EF99A4" />
+    );
+
+    expect(bookFills(container).length).toBeGreaterThan(0);
+    expect(new Set(bookFills(container))).toEqual(new Set(['#EF99A4']));
+  });
+});
+
+describe('ContentsIconReadingFluency clip ids', () => {
+  it('clips the inner border to the bars through a colon-free id', () => {
+    const { container } = render(<ContentsIconReadingFluency />);
+
+    const clipId = container.querySelector('clipPath')?.getAttribute('id');
+
+    expect(clipId).toBeTruthy();
+    expect(clipId).not.toContain(':');
+    expect(
+      container.querySelector('path[clip-path]')?.getAttribute('clip-path')
+    ).toBe(`url(#${clipId})`);
+  });
+
+  it('gives each instance a distinct clip id (the reader and a story side by side)', () => {
+    const { container } = render(
+      <div>
+        <ContentsIconReadingFluency />
+        <ContentsIconReadingFluency />
+      </div>
+    );
+
+    const ids = Array.from(container.querySelectorAll('clipPath')).map((clip) =>
+      clip.getAttribute('id')
+    );
+
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).not.toBe(ids[1]);
   });
 });
 

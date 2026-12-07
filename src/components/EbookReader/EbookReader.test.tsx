@@ -249,6 +249,17 @@ describe('EbookReader', () => {
       });
     });
 
+    it('fills the progress when the back cover shares the last spread', () => {
+      render(<EbookReader content={content()} title="Livro" />);
+      // Seven pages: the last spread shows page 5 beside the back cover.
+      lastFlip().index = 5;
+      initBook();
+
+      expect(screen.getByTestId('ebook-reader-progress')).toHaveStyle({
+        width: '100%',
+      });
+    });
+
     it('offers the narration when the book has one', () => {
       render(
         <EbookReader

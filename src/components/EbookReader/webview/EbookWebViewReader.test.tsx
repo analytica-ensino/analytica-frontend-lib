@@ -8,10 +8,12 @@ import {
   resetEbookDoubles,
 } from '../../../testing/ebookReaderDoubles';
 import type { EbookNarration } from '../types';
+import { AUDIO_DESCRIPTION_STORAGE_KEY } from '../useEbookNarration';
 import type { EbookWebViewBridge, EbookWebViewListener } from './bridge';
 import {
   EBOOK_WEBVIEW_COMMAND,
   EBOOK_WEBVIEW_EVENT,
+  EBOOK_WEBVIEW_VARIANT,
   type EbookWebViewCommand,
   type EbookWebViewEvent,
 } from './protocol';
@@ -131,6 +133,57 @@ describe('EbookWebViewReader', () => {
     );
   });
 
+  describe('variant', () => {
+    /** A phone on its side: wide and short. */
+    const onAShortScreen = () => {
+      jest
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(844);
+      jest
+        .spyOn(HTMLElement.prototype, 'clientHeight', 'get')
+        .mockReturnValue(280);
+    };
+
+    it("lets the app's green through and fits the pages to a short screen in the Papolê's", () => {
+      onAShortScreen();
+      const { bridge } = fakeBridge();
+      const { container } = render(
+        <EbookWebViewReader
+          content={content()}
+          variant={EBOOK_WEBVIEW_VARIANT.PAPOLE}
+          bridge={bridge}
+        />
+      );
+
+      expect(container.querySelector('.ebook-reader')).toHaveAttribute(
+        'data-variant',
+        'papole'
+      );
+      expect(document.documentElement).toHaveAttribute(
+        'data-variant',
+        'papole'
+      );
+      expect(lastFlip().settings.height).toBe(279);
+    });
+
+    it('keeps the library reader as it was without one', () => {
+      onAShortScreen();
+      const { bridge } = fakeBridge();
+      const { container } = render(
+        <EbookWebViewReader content={content()} bridge={bridge} />
+      );
+
+      expect(container.querySelector('.ebook-reader')).not.toHaveAttribute(
+        'data-variant'
+      );
+      expect(document.documentElement).toHaveAttribute(
+        'data-variant',
+        'default'
+      );
+      expect(lastFlip().settings.height).toBe(319);
+    });
+  });
+
   it('tells the app where the book is once it opens', () => {
     const { bridge, lastState } = fakeBridge();
     render(<EbookWebViewReader content={content()} bridge={bridge} />);
@@ -193,6 +246,22 @@ describe('EbookWebViewReader', () => {
     });
   });
 
+  it('reports the end of the book, complete, when the back cover shares the last spread', () => {
+    const { bridge, send, lastState } = fakeBridge();
+    render(<EbookWebViewReader content={content()} bridge={bridge} />);
+    initBook();
+
+    // Seven pages: the last spread shows page 5 beside the back cover.
+    send({ type: EBOOK_WEBVIEW_COMMAND.GO_TO, target: 'ficha' });
+
+    expect(lastState()).toMatchObject({
+      pageIndex: 5,
+      pageLabel: '5 de 5',
+      canGoForward: false,
+      progress: 100,
+    });
+  });
+
   it('switches between the book and the scroll layouts', () => {
     const { bridge, send, lastState } = fakeBridge();
     render(<EbookWebViewReader content={content()} bridge={bridge} />);
@@ -249,6 +318,25 @@ describe('EbookWebViewReader', () => {
 
     send({ type: EBOOK_WEBVIEW_COMMAND.TOGGLE_AUDIO_DESCRIPTION });
     expect(lastState()?.withAudioDescription).toBe(false);
+  });
+
+  it("always reads the image descriptions in the Papolê's, keeping the library reader's choice", () => {
+    localStorage.setItem(AUDIO_DESCRIPTION_STORAGE_KEY, 'off');
+    const { bridge, send, lastState } = fakeBridge();
+    render(
+      <EbookWebViewReader
+        content={{ ...content(), narration: NARRATION }}
+        variant={EBOOK_WEBVIEW_VARIANT.PAPOLE}
+        bridge={bridge}
+      />
+    );
+    initBook();
+    expect(lastState()?.withAudioDescription).toBe(true);
+
+    send({ type: EBOOK_WEBVIEW_COMMAND.TOGGLE_AUDIO_DESCRIPTION });
+
+    expect(lastState()?.withAudioDescription).toBe(true);
+    expect(localStorage.getItem(AUDIO_DESCRIPTION_STORAGE_KEY)).toBe('off');
   });
 
   it('leaves opening a book to the app', () => {

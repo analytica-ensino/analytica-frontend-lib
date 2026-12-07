@@ -119,6 +119,7 @@ const setup = ({
   narration = [CASO, P04, QUADRO] as EbookNarrationPage[] | null,
   layout = 'book' as EbookLayout,
   visible = [1, 2],
+  alwaysAudioDescription = false,
 } = {}) => {
   const content = buildContent();
   const book: FakeBook = {
@@ -138,6 +139,7 @@ const setup = ({
         assetBaseUrl: BASE,
         contentRef,
         book: props.book,
+        alwaysAudioDescription,
       }),
     { initialProps: { book, narration: storedNarration } }
   );
@@ -394,6 +396,31 @@ describe('useEbookNarration', () => {
 
       act(() => hook.result.current.toggleAudioDescription());
       expect(hook.result.current.withAudioDescription).toBe(false);
+    });
+  });
+
+  describe('audio description always on (the Papolê)', () => {
+    it('reads a page that only describes an image, even when the student turned it off elsewhere', async () => {
+      localStorage.setItem(AUDIO_DESCRIPTION_STORAGE_KEY, 'off');
+      const { hook } = setup({ visible: [3], alwaysAudioDescription: true });
+      expect(hook.result.current.withAudioDescription).toBe(true);
+
+      await act(async () => hook.result.current.toggle());
+
+      expect(audio().play).toHaveBeenCalled();
+      expect(hook.result.current.isPlaying).toBe(true);
+    });
+
+    it("keeps the other readers' choice as it was", () => {
+      localStorage.setItem(AUDIO_DESCRIPTION_STORAGE_KEY, 'off');
+      const getItem = jest.spyOn(Storage.prototype, 'getItem');
+      const { hook } = setup({ alwaysAudioDescription: true });
+
+      act(() => hook.result.current.toggleAudioDescription());
+
+      expect(hook.result.current.withAudioDescription).toBe(true);
+      expect(getItem).not.toHaveBeenCalled();
+      expect(localStorage.getItem(AUDIO_DESCRIPTION_STORAGE_KEY)).toBe('off');
     });
   });
 

@@ -8,7 +8,12 @@ import {
   type RefObject,
 } from 'react';
 import type { FlipCorner, PageFlip, SizeType } from 'page-flip';
-import { measureBook, visiblePages, type BookSize } from './bookLayout';
+import {
+  measureBook,
+  PAGE_MIN_HEIGHT,
+  visiblePages,
+  type BookSize,
+} from './bookLayout';
 import { EBOOK_CLASS, EBOOK_FORMAT, type EbookPageChange } from './types';
 import { createManagedPageFlip, type ManagedPageFlip } from './pageFlipLoop';
 
@@ -64,6 +69,16 @@ export interface UseEbookBookOptions {
   onPageChange?: (page: EbookPageChange) => void;
   /** One page on screen at a time, never a spread (a boxed preview) */
   singlePage?: boolean;
+  /**
+   * Shortest page, in pixels: on a shorter space the book scrolls instead of
+   * shrinking. Default: {@link PAGE_MIN_HEIGHT}.
+   */
+  minPageHeight?: number;
+  /**
+   * While true the arrow and page keys leave the pages alone: a dialog over
+   * the book (the Papolê's contents) has the keyboard.
+   */
+  pauseKeyboard?: boolean;
 }
 
 export interface UseEbookBookReturn {
@@ -155,7 +170,8 @@ const pageIndexOf = (template: BookTemplate, target: string): number =>
 const availableSize = (
   content: HTMLElement,
   main: HTMLElement,
-  allowSpread: boolean
+  allowSpread: boolean,
+  minPageHeight: number
 ): BookSize => {
   const style = getComputedStyle(main);
   const width =
@@ -166,7 +182,7 @@ const availableSize = (
     content.clientHeight -
     (Number.parseFloat(style.paddingTop) || 0) -
     (Number.parseFloat(style.paddingBottom) || 0);
-  return measureBook(width, height, allowSpread);
+  return measureBook(width, height, allowSpread, minPageHeight);
 };
 
 /**
@@ -189,6 +205,8 @@ export const useEbookBook = ({
   onSectionsSeen,
   onPageChange,
   singlePage = false,
+  minPageHeight = PAGE_MIN_HEIGHT,
+  pauseKeyboard = false,
 }: UseEbookBookOptions): UseEbookBookReturn => {
   const template = useMemo(() => parseTemplate(html), [html]);
   const hasBookLayout = template.pages.length > 0;
@@ -274,7 +292,7 @@ export const useEbookBook = ({
       content.replaceChildren(main);
       const book = main.querySelector<HTMLElement>(BOOK_SELECTOR);
       if (!book) return;
-      const size = availableSize(content, main, !singlePage);
+      const size = availableSize(content, main, !singlePage, minPageHeight);
       book.style.width = `${size.spread ? 2 * size.pageWidth : size.pageWidth}px`;
       book.style.height = `${size.pageHeight}px`;
       book.classList.add(EBOOK_CLASS.OPEN);
@@ -306,7 +324,7 @@ export const useEbookBook = ({
         }
       );
     },
-    [contentRef, singlePage, syncFromFlip, teardown, template]
+    [contentRef, minPageHeight, singlePage, syncFromFlip, teardown, template]
   );
 
   const mountScroll = useCallback(
@@ -396,7 +414,7 @@ export const useEbookBook = ({
       const main = content.querySelector('main');
       const current = sizeRef.current;
       if (!main || !current) return;
-      const next = availableSize(content, main, !singlePage);
+      const next = availableSize(content, main, !singlePage, minPageHeight);
       if (
         next.spread === current.spread &&
         Math.abs(next.pageWidth - current.pageWidth) < RESIZE_TOLERANCE_PX
@@ -414,7 +432,7 @@ export const useEbookBook = ({
       clearTimeout(timer);
       observer.disconnect();
     };
-  }, [contentRef, layout, mountBook, singlePage]);
+  }, [contentRef, layout, minPageHeight, mountBook, singlePage]);
 
   const goToIndex = useCallback(
     (index: number) => {
@@ -487,9 +505,10 @@ export const useEbookBook = ({
     return () => content.removeEventListener('click', onClick);
   }, [contentRef, goTo]);
 
-  // Arrow and page keys turn pages, unless the student is typing somewhere.
+  // Arrow and page keys turn pages, unless the student is typing somewhere
+  // or a dialog over the book has the keyboard.
   useEffect(() => {
-    if (layout !== 'book') return undefined;
+    if (layout !== 'book' || pauseKeyboard) return undefined;
     const onKeyDown = (event: KeyboardEvent) => {
       const target = event.target as Element | null;
       if (
@@ -507,7 +526,7 @@ export const useEbookBook = ({
     };
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
-  }, [layout, next, previous]);
+  }, [layout, next, pauseKeyboard, previous]);
 
   const getVisiblePages = useCallback((): HTMLElement[] => {
     const content = contentRef.current;

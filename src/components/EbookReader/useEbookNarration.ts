@@ -108,6 +108,12 @@ export interface UseEbookNarrationOptions {
     UseEbookBookReturn,
     'layout' | 'pageIndex' | 'pageCount' | 'next' | 'getVisiblePages'
   >;
+  /**
+   * Always reads the image descriptions, for a reader without the audio
+   * description switch (the Papolê's). The choice stored by the other readers
+   * ({@link AUDIO_DESCRIPTION_STORAGE_KEY}) is neither read nor changed.
+   */
+  alwaysAudioDescription?: boolean;
 }
 
 export interface UseEbookNarrationReturn {
@@ -144,6 +150,7 @@ export const useEbookNarration = ({
   assetBaseUrl,
   contentRef,
   book,
+  alwaysAudioDescription = false,
 }: UseEbookNarrationOptions): UseEbookNarrationReturn => {
   const pages = useMemo(
     () => playablePages(narration, assetBaseUrl),
@@ -156,9 +163,10 @@ export const useEbookNarration = ({
   );
 
   const [isPlaying, setIsPlaying] = useState(false);
-  const [withAudioDescription, setWithAudioDescription] = useState(
-    readAudioDescriptionChoice
+  const [chosenAudioDescription, setChosenAudioDescription] = useState(
+    () => alwaysAudioDescription || readAudioDescriptionChoice()
   );
+  const withAudioDescription = alwaysAudioDescription || chosenAudioDescription;
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const timerRef = useRef<ReturnType<typeof setInterval> | undefined>(
@@ -344,10 +352,11 @@ export const useEbookNarration = ({
   }, [readPages, stop]);
 
   const toggleAudioDescription = useCallback(() => {
+    if (alwaysAudioDescription) return;
     const next = !withAudioDescriptionRef.current;
     saveAudioDescriptionChoice(next);
-    setWithAudioDescription(next);
-  }, []);
+    setChosenAudioDescription(next);
+  }, [alwaysAudioDescription]);
 
   // A page turned while listening (by hand or after a page ends): read on from it.
   useEffect(() => {

@@ -44,6 +44,7 @@ export const EbookWebViewApp = ({
       content={command.content}
       initialSection={command.initialSection}
       theme={command.theme}
+      variant={command.variant}
       bridge={bridge}
     />
   );

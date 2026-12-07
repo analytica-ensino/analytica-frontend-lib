@@ -1,13 +1,25 @@
 import type { FC } from 'react';
 import type { ReadingFluencyIconProps } from './types';
 
+/** Purple book of the Papolê menu. */
+export const LIBRARY_ICON_DEFAULT_COLOR = '#8C8CEC';
+
+export interface LibraryIconReadingFluencyProps extends ReadingFluencyIconProps {
+  /**
+   * Color of the book; the stars keep their yellow. Default: the menu's
+   * purple. The book reader draws the same book in pink (`#EF99A4`).
+   */
+  bookColor?: string;
+}
+
 /**
  * Ícone da biblioteca de livros do menu do Papolê (AE-3391): o livro roxo com estrelas. Ilustração com cores fixas, viewBox nativo 32×32.
  * `aria-hidden` por ser decorativo; quem usa em botão deve prover o rótulo.
  */
-export const LibraryIconReadingFluency: FC<ReadingFluencyIconProps> = ({
+export const LibraryIconReadingFluency: FC<LibraryIconReadingFluencyProps> = ({
   size,
   className,
+  bookColor = LIBRARY_ICON_DEFAULT_COLOR,
 }) => {
   return (
     <svg
@@ -21,7 +33,7 @@ export const LibraryIconReadingFluency: FC<ReadingFluencyIconProps> = ({
     >
       <path
         d="M8.1592 1.58844C8.68322 1.5299 10.0491 1.56737 10.6286 1.56753L15.5691 1.56744L22.7027 1.56845C23.5923 1.56864 24.4821 1.56802 25.3716 1.5659C26.0832 1.56421 26.7347 1.52716 27.3937 1.83326C28.0594 2.13955 28.5709 2.69255 28.8135 3.36838C29.0751 4.08818 28.9849 7.26746 28.9852 8.17936L28.986 13.8831L28.9858 18.1879C28.9858 18.9793 28.9954 19.768 28.9698 20.5591C28.9323 21.7191 28.2716 22.6437 27.1362 23.0247L27.1306 26.8415C28.1894 26.8602 28.975 27.62 28.9729 28.6588C28.9757 29.1261 28.7833 29.5745 28.4396 29.9014C27.7262 30.5799 26.6717 30.4324 25.714 30.4279L13.5398 30.4277L10.1902 30.429C9.37613 30.4294 8.32381 30.4585 7.54423 30.3256C6.59952 30.1577 5.71707 29.7507 4.98586 29.1457C3.88538 28.2303 3.09302 26.8479 3.03122 25.4446C2.97829 24.2418 3.00863 22.9038 3.0089 21.6929L3.0083 14.5429L3.00763 9.18177C3.00766 8.47183 3.01978 7.75157 3.01008 7.04303C2.97098 4.18139 5.1948 1.81069 8.1592 1.58844Z"
-        fill="#8C8CEC"
+        fill={bookColor}
       />
       <path
         d="M8.31996 23.5301C8.64494 23.4969 9.53651 23.5174 9.89162 23.5177L13.0032 23.52L23.0909 23.5204L23.0896 26.9732L21.3828 26.9721L12.4665 26.973L9.78822 26.9734C9.30811 26.9734 8.02144 27.0161 7.65239 26.8365C5.88385 25.9758 6.32793 23.7235 8.31996 23.5301Z"
