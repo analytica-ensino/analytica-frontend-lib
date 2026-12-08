@@ -251,8 +251,10 @@ export const AiAssistantPanel = ({
         </div>
 
         <div className="flex min-h-0 flex-1">
+          {/* The Figma's 24px padding once the column has room for it: on a
+              phone it pushed "Nova conversa" past the button's edge */}
           {showHistory && (
-            <div className="flex w-[404px] max-w-[45%] shrink-0 flex-col border-r border-border-100 bg-background p-6">
+            <div className="flex w-[404px] max-w-[45%] shrink-0 flex-col border-r border-border-100 bg-background p-3 sm:p-6">
               <ChatbotConversationList
                 className="border-r-0"
                 conversations={assistant.conversations.map((c) => ({
@@ -384,9 +386,10 @@ export interface AiAssistantButtonProps {
 
 /**
  * "✨ Assistente": opens the panel. Hidden while the panel is open; the host
- * shows it only with `useModules().hasAiAssistant`. Solid in the lighter blue
- * of the Figma's `action=default` (primary-500, AE-3396), which the lib's
- * Button has no action for; as tall as the report's other actions (40px).
+ * shows it only with `useModules().hasAiAssistant`. Solid blue (AE-3396), as
+ * tall as the report's other actions (40px). The Figma's primary-500 gives
+ * white 16px text 3.34:1 on Paraná; primary-700 is the lightest shade that
+ * clears WCAG's 4.5:1 (4.97:1).
  */
 export const AiAssistantButton = ({
   className,
@@ -399,7 +402,7 @@ export const AiAssistantButton = ({
       action="primary"
       size="medium"
       className={cn(
-        'border-primary-500 bg-primary-500 text-white hover:border-primary-600 hover:bg-primary-600 focus-visible:bg-primary-500 active:border-primary-700 active:bg-primary-700',
+        'border-primary-700 bg-primary-700 text-white hover:border-primary-800 hover:bg-primary-800 focus-visible:bg-primary-700 active:border-primary-900 active:bg-primary-900',
         className
       )}
       iconLeft={<SparkleIcon size={18} aria-hidden />}
