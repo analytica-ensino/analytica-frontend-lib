@@ -96,6 +96,9 @@ const TOOLTIP_HOVER_CLOSE_DELAY_MS = 150;
 /** The least room the portal tooltip keeps from the viewport edges. */
 const VIEWPORT_MARGIN_PX = 8;
 
+/** Where the portal tooltip ended up, after fitting it in the viewport. */
+type PortalPlacement = { top: number; left: number; side: TooltipPosition };
+
 /**
  * Keeps the portal tooltip inside the viewport: moves it sideways off an
  * edge and, when "top" or "bottom" has no room, opens on the other side.
@@ -106,7 +109,7 @@ const fitPortalCoords = (
   triggerRect: DOMRect,
   position: TooltipPosition,
   tooltipRect: { width: number; height: number }
-): { top: number; left: number } => {
+): PortalPlacement => {
   const maxLeft = window.innerWidth - tooltipRect.width - VIEWPORT_MARGIN_PX;
   const maxTop = window.innerHeight - tooltipRect.height - VIEWPORT_MARGIN_PX;
   let { top } = coords;
@@ -115,10 +118,29 @@ const fitPortalCoords = (
   } else if (position === 'bottom' && top > maxTop) {
     top = triggerRect.top - tooltipRect.height - TOOLTIP_GAP_PX;
   }
+  top = Math.max(VIEWPORT_MARGIN_PX, Math.min(top, maxTop));
+  const vertical = position === 'top' || position === 'bottom';
+  let side = position;
+  if (vertical) side = top >= triggerRect.bottom ? 'bottom' : 'top';
   return {
-    top: Math.max(VIEWPORT_MARGIN_PX, Math.min(top, maxTop)),
+    top,
     left: Math.max(VIEWPORT_MARGIN_PX, Math.min(coords.left, maxLeft)),
+    side,
   };
+};
+
+/**
+ * An invisible strip over the gap between the trigger and the portal
+ * tooltip, on the side the tooltip opened. The pointer crossing the gap is
+ * already over the tooltip, however slowly it moves (WCAG 1.4.13).
+ */
+const HOVER_BRIDGE_CLASSES: Record<TooltipPosition, string> = {
+  bottom:
+    "before:absolute before:content-[''] before:inset-x-0 before:-top-2 before:h-2",
+  top: "before:absolute before:content-[''] before:inset-x-0 before:-bottom-2 before:h-2",
+  left: "before:absolute before:content-[''] before:inset-y-0 before:-right-2 before:w-2",
+  right:
+    "before:absolute before:content-[''] before:inset-y-0 before:-left-2 before:w-2",
 };
 
 // `w-max` keeps a short text on one line; the `max-w` makes a long one wrap
@@ -166,9 +188,10 @@ export function Tooltip({
   const [active, setActive] = useState(false);
   /** CSS mode: hidden by Escape until the pointer/focus leaves. */
   const [dismissed, setDismissed] = useState(false);
-  const [coords, setCoords] = useState<{ top: number; left: number }>({
+  const [coords, setCoords] = useState<PortalPlacement>({
     top: 0,
     left: 0,
+    side: position,
   });
 
   /**
@@ -248,6 +271,12 @@ export function Tooltip({
     node.addEventListener('focusin', handleOpen);
     node.addEventListener('focusout', handleClose);
 
+    // Turned on while the trigger already holds the focus or the pointer
+    // (a label the header starts cutting): no event will come, so open now.
+    if (node.contains(document.activeElement) || node.matches(':hover')) {
+      setOpen(true);
+    }
+
     return () => {
       node.removeEventListener('mouseenter', handleOpen);
       node.removeEventListener('mouseleave', scheduleClose);
@@ -320,20 +349,24 @@ export function Tooltip({
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [isShowing, usePortal]);
 
-  if (disabled) {
+  // In portal mode the wrapper stays while disabled: dropping it would
+  // remount the trigger whenever the tooltip turns on or off, and a focused
+  // trigger would lose the focus.
+  if (disabled && !usePortal) {
     return <>{children}</>;
   }
 
   if (usePortal) {
+    const showing = open && !disabled;
     return (
       <Text
         as="span"
         ref={triggerRef}
         className={cn('relative inline-flex', className)}
-        aria-describedby={open ? tooltipId : undefined}
+        aria-describedby={showing ? tooltipId : undefined}
       >
         {children}
-        {open &&
+        {showing &&
           typeof document !== 'undefined' &&
           createPortal(
             <div
@@ -346,7 +379,11 @@ export function Tooltip({
                 left: coords.left,
                 zIndex: 9999,
               }}
-              className={cn(TOOLTIP_CONTENT_CLASSES, contentClassName)}
+              className={cn(
+                TOOLTIP_CONTENT_CLASSES,
+                HOVER_BRIDGE_CLASSES[coords.side],
+                contentClassName
+              )}
             >
               {content}
             </div>,

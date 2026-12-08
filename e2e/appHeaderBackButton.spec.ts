@@ -110,3 +110,60 @@ test.describe('the pointer on the tooltip', () => {
     await expect(tooltip).toHaveCount(0);
   });
 });
+
+test.describe('when the header starts cutting the label', () => {
+  test.use({ viewport: { width: 800, height: 640 } });
+
+  test('keeps the focus on the button and opens the tooltip', async ({
+    page,
+  }) => {
+    await page.goto(
+      '?story=app-header--with-short-back-button-teacher&mode=preview'
+    );
+    const button = page.getByRole('button', {
+      name: 'Voltar para MATEMÁTICA AVA',
+    });
+    await button.focus();
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+
+    await page.setViewportSize({ width: 320, height: 640 });
+
+    await expect(button).toBeFocused();
+    await expect(page.getByRole('tooltip')).toHaveText('MATEMÁTICA AVA');
+  });
+});
+
+test.describe('a slow pointer', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('crosses from the button onto the tooltip without losing it', async ({
+    page,
+  }) => {
+    await page.goto('?story=app-header--with-back-button&mode=preview');
+    const button = page.getByRole('button', { name: `Voltar para ${LABEL}` });
+    await button.hover();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toHaveText(LABEL);
+
+    const buttonBox = await button.boundingBox();
+    const tooltipBox = await tooltip.boundingBox();
+    expect(buttonBox && tooltipBox).toBeTruthy();
+    if (!buttonBox || !tooltipBox) return;
+    // Straight down, 1px every 45ms, as the review measured
+    const x = Math.max(
+      tooltipBox.x + 4,
+      Math.min(
+        buttonBox.x + buttonBox.width / 2,
+        tooltipBox.x + tooltipBox.width - 4
+      )
+    );
+    const from = Math.floor(buttonBox.y + buttonBox.height - 2);
+    const to = Math.ceil(tooltipBox.y + 4);
+    for (let y = from; y <= to; y += 1) {
+      await page.mouse.move(x, y);
+      await page.waitForTimeout(45);
+    }
+
+    await expect(tooltip).toHaveText(LABEL);
+  });
+});

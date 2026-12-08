@@ -117,16 +117,17 @@ describe('Tooltip', () => {
       expect(screen.getByRole('tooltip')).toHaveClass('!invisible');
     });
 
-    it('does not reopen by itself when enabled again after closing while open', () => {
+    it('does not reopen by itself when enabled again after the pointer left', () => {
       const { rerender } = render(
         <Tooltip content="Tooltip text" usePortal>
           <span>Hover me</span>
         </Tooltip>
       );
-      fireEvent.mouseEnter(
-        screen.getByText('Hover me').parentElement as HTMLElement
-      );
+      const trigger = screen.getByText('Hover me').parentElement as HTMLElement;
+      fireEvent.mouseEnter(trigger);
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseOut(trigger);
 
       rerender(
         <Tooltip content="Tooltip text" disabled usePortal>
@@ -611,6 +612,85 @@ describe('Tooltip', () => {
       fireEvent.focusOut(trigger);
 
       expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Portal — turning on and off in place', () => {
+    it('keeps the trigger and its focus, and opens once on for the focused trigger', () => {
+      const { rerender } = render(
+        <Tooltip content="MATEMÁTICA AVA" disabled usePortal>
+          <button type="button">Voltar</button>
+        </Tooltip>
+      );
+      const button = screen.getByRole('button', { name: 'Voltar' });
+      button.focus();
+
+      rerender(
+        <Tooltip content="MATEMÁTICA AVA" usePortal>
+          <button type="button">Voltar</button>
+        </Tooltip>
+      );
+
+      expect(screen.getByRole('button', { name: 'Voltar' })).toBe(button);
+      expect(button).toHaveFocus();
+      expect(screen.getByRole('tooltip')).toHaveTextContent('MATEMÁTICA AVA');
+
+      rerender(
+        <Tooltip content="MATEMÁTICA AVA" disabled usePortal>
+          <button type="button">Voltar</button>
+        </Tooltip>
+      );
+      expect(screen.getByRole('button', { name: 'Voltar' })).toBe(button);
+      expect(button).toHaveFocus();
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      expect(button.parentElement).not.toHaveAttribute('aria-describedby');
+    });
+  });
+
+  describe('Portal — bridge over the gap to the trigger', () => {
+    const openAt = (position: 'top' | 'bottom', triggerTop: number) => {
+      jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({
+          left: 500,
+          right: 540,
+          top: triggerTop,
+          bottom: triggerTop + 20,
+          width: 40,
+          height: 20,
+          x: 500,
+          y: triggerTop,
+          toJSON: () => ({}),
+        });
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(200);
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(40);
+      render(
+        <Tooltip content="Texto" position={position} usePortal>
+          <span>Gatilho</span>
+        </Tooltip>
+      );
+      fireEvent.mouseEnter(
+        screen.getByText('Gatilho').parentElement as HTMLElement
+      );
+      return screen.getByRole('tooltip');
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('covers the gap above a tooltip that opens below', () => {
+      expect(openAt('bottom', 300)).toHaveClass('before:-top-2', 'before:h-2');
+    });
+
+    it('covers the gap below a tooltip that opens above', () => {
+      expect(openAt('top', 300)).toHaveClass('before:-bottom-2');
+    });
+
+    it('follows the tooltip when it has to open on the other side', () => {
+      expect(openAt('top', 10)).toHaveClass('before:-top-2');
     });
   });
 });
