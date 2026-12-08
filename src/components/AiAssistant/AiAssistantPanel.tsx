@@ -225,8 +225,8 @@ export const AiAssistantPanel = ({
       )}
     >
       <div className="absolute inset-0 flex flex-col overflow-hidden bg-secondary-50 shadow-soft-shadow-3">
-        <div className="flex items-center h-[70px] shrink-0 justify-between gap-2 bg-primary-600 px-4">
-          <div className="flex items-center gap-2">
+        <div className="flex items-center h-[70px] shrink-0 justify-between gap-4 bg-primary-600 px-6">
+          <div className="flex items-center gap-4">
             <IconButton
               size="sm"
               aria-label={
@@ -384,8 +384,9 @@ export interface AiAssistantButtonProps {
 
 /**
  * "✨ Assistente": opens the panel. Hidden while the panel is open; the host
- * shows it only with `useModules().hasAiAssistant`. Solid in the blue of the
- * panel's header (AE-3396), as tall as the report's other actions (40px).
+ * shows it only with `useModules().hasAiAssistant`. Solid in the lighter blue
+ * of the Figma's `action=default` (primary-500, AE-3396), which the lib's
+ * Button has no action for; as tall as the report's other actions (40px).
  */
 export const AiAssistantButton = ({
   className,
@@ -398,7 +399,7 @@ export const AiAssistantButton = ({
       action="primary"
       size="medium"
       className={cn(
-        'border-primary-600 bg-primary-600 text-white hover:border-primary-700 hover:bg-primary-700 focus-visible:bg-primary-600 active:border-primary-800 active:bg-primary-800',
+        'border-primary-500 bg-primary-500 text-white hover:border-primary-600 hover:bg-primary-600 focus-visible:bg-primary-500 active:border-primary-700 active:bg-primary-700',
         className
       )}
       iconLeft={<SparkleIcon size={18} aria-hidden />}
