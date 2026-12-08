@@ -118,7 +118,7 @@ export const AppLayout = ({
           innerClassName={cn(
             contentMaxWidth,
             // Beside an open panel the content needs its own side margin
-            asideSlot && 'group-has-[>aside]/app-layout:lg:px-5'
+            asideSlot && 'group-has-[>aside]/app-layout:lg:px-4'
           )}
         >
           {children}
