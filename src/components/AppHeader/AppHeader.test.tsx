@@ -461,7 +461,7 @@ describe('AppHeader', () => {
       expect(onClick).toHaveBeenCalledTimes(1);
     });
 
-    it('shows the whole cut label in the design-system tooltip, not the native one (AE-3394)', () => {
+    it('shows the whole cut label in the design-system tooltip, not the native one (AE-3394)', async () => {
       render(
         <AppHeader
           {...baseProps({
@@ -482,12 +482,37 @@ describe('AppHeader', () => {
       );
 
       fireEvent.mouseLeave(button.parentElement as HTMLElement);
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      await waitFor(() =>
+        expect(screen.queryByRole('tooltip')).not.toBeInTheDocument()
+      );
       fireEvent.focus(button);
       fireEvent.focusIn(button);
       expect(screen.getByRole('tooltip')).toHaveTextContent(
         'Reforço de matemática'
       );
+    });
+
+    it('offers the tooltip when the header cuts a label of up to 15 characters', () => {
+      // On a 320px screen the full header leaves "MATEMÁTICA AVA" 18px
+      jest
+        .spyOn(HTMLElement.prototype, 'scrollWidth', 'get')
+        .mockReturnValue(105);
+      jest
+        .spyOn(HTMLElement.prototype, 'clientWidth', 'get')
+        .mockReturnValue(18);
+      render(
+        <AppHeader
+          {...baseProps({
+            backButton: { label: 'MATEMÁTICA AVA', onClick: jest.fn() },
+          })}
+        />
+      );
+      const button = screen.getByTestId('app-header-back');
+      expect(button).toHaveTextContent('MATEMÁTICA AVA');
+
+      fireEvent.focusIn(button);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('MATEMÁTICA AVA');
+      jest.restoreAllMocks();
     });
 
     it('has no tooltip when the label fits', () => {

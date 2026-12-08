@@ -4,7 +4,9 @@ import { expect, test, type Locator, type Page } from '@playwright/test';
  * The back button of the header (`AppHeader`, AE-3386) in the Ladle story
  * `AppHeader > With Back Button`. Its label is cut to 15 characters; the
  * whole label shows in the design-system tooltip (AE-3394), which must stay
- * on screen although the button sits at the top-left corner.
+ * on screen although the button sits at the top-left corner. The story
+ * `With Short Back Button Teacher` has the teacher's full header, which on a
+ * narrow screen cuts even a label of up to 15 characters.
  */
 
 const LABEL = 'Reforço de matemática';
@@ -57,3 +59,54 @@ for (const viewport of VIEWPORTS) {
     });
   });
 }
+
+test.describe('on a 320px screen, with the full teacher header', () => {
+  test.use({ viewport: { width: 320, height: 640 } });
+
+  test('offers the tooltip for a short label the header cuts', async ({
+    page,
+  }) => {
+    await page.goto(
+      '?story=app-header--with-short-back-button-teacher&mode=preview'
+    );
+    const button = page.getByRole('button', {
+      name: 'Voltar para MATEMÁTICA AVA',
+    });
+    await expect(button).toBeVisible();
+    const cut = await button
+      .locator('span.truncate')
+      .evaluate((node) => node.scrollWidth > node.clientWidth);
+    expect(cut).toBe(true);
+
+    await button.focus();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toHaveText('MATEMÁTICA AVA');
+    await expectInsideViewport(page, tooltip);
+  });
+});
+
+test.describe('the pointer on the tooltip', () => {
+  test.use({ viewport: { width: 375, height: 812 } });
+
+  test('keeps it open while the pointer moves from the button onto it', async ({
+    page,
+  }) => {
+    await page.goto('?story=app-header--with-back-button&mode=preview');
+    const button = page.getByRole('button', { name: `Voltar para ${LABEL}` });
+    await button.hover();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toHaveText(LABEL);
+
+    const box = await tooltip.boundingBox();
+    expect(box).not.toBeNull();
+    if (!box) return;
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, {
+      steps: 5,
+    });
+    await page.waitForTimeout(400);
+    await expect(tooltip).toHaveText(LABEL);
+
+    await page.mouse.move(370, 800);
+    await expect(tooltip).toHaveCount(0);
+  });
+});

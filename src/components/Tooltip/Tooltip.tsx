@@ -90,6 +90,9 @@ const computePortalCoords = (
   }
 };
 
+/** How long a portal tooltip waits, after the pointer leaves, before closing. */
+const TOOLTIP_HOVER_CLOSE_DELAY_MS = 150;
+
 /** The least room the portal tooltip keeps from the viewport edges. */
 const VIEWPORT_MARGIN_PX = 8;
 
@@ -168,6 +171,25 @@ export function Tooltip({
     left: 0,
   });
 
+  /**
+   * Portal mode: leaving the trigger closes after a short wait, so the
+   * pointer can cross the gap onto the tooltip and keep it open there
+   * (WCAG 1.4.13: content on hover stays while the pointer is over it).
+   */
+  const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelClose = useCallback(() => {
+    if (closeTimerRef.current === null) return;
+    clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = null;
+  }, []);
+  const scheduleClose = useCallback(() => {
+    cancelClose();
+    closeTimerRef.current = setTimeout(() => {
+      closeTimerRef.current = null;
+      setOpen(false);
+    }, TOOLTIP_HOVER_CLOSE_DELAY_MS);
+  }, [cancelClose]);
+
   const updatePosition = useCallback(() => {
     if (!triggerRef.current || !tooltipRef.current) return;
     const triggerRect = triggerRef.current.getBoundingClientRect();
@@ -212,22 +234,44 @@ export function Tooltip({
     const node = triggerRef.current;
     if (!node) return;
 
-    const handleOpen = () => setOpen(true);
-    const handleClose = () => setOpen(false);
+    const handleOpen = () => {
+      cancelClose();
+      setOpen(true);
+    };
+    const handleClose = () => {
+      cancelClose();
+      setOpen(false);
+    };
 
     node.addEventListener('mouseenter', handleOpen);
-    node.addEventListener('mouseleave', handleClose);
+    node.addEventListener('mouseleave', scheduleClose);
     node.addEventListener('focusin', handleOpen);
     node.addEventListener('focusout', handleClose);
 
     return () => {
       node.removeEventListener('mouseenter', handleOpen);
-      node.removeEventListener('mouseleave', handleClose);
+      node.removeEventListener('mouseleave', scheduleClose);
       node.removeEventListener('focusin', handleOpen);
       node.removeEventListener('focusout', handleClose);
+      cancelClose();
       setOpen(false);
     };
-  }, [usePortal, disabled]);
+  }, [usePortal, disabled, cancelClose, scheduleClose]);
+
+  /** Portal mode: the pointer over the open tooltip keeps it open. */
+  useEffect(() => {
+    if (!usePortal || !open) return;
+    const node = tooltipRef.current;
+    if (!node) return;
+
+    node.addEventListener('mouseenter', cancelClose);
+    node.addEventListener('mouseleave', scheduleClose);
+
+    return () => {
+      node.removeEventListener('mouseenter', cancelClose);
+      node.removeEventListener('mouseleave', scheduleClose);
+    };
+  }, [usePortal, open, cancelClose, scheduleClose]);
 
   /** CSS mode: track hover/focus through the DOM API (same reason as above). */
   useEffect(() => {

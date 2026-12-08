@@ -111,3 +111,26 @@ export const WithBackButton: Story = () => (
     onNavigateByNotification={noop}
   />
 );
+
+/**
+ * The teacher's full header with a short way back (AE-3394): on a narrow
+ * screen it cuts even a title of up to 15 characters, which then shows whole
+ * in the tooltip.
+ */
+export const WithShortBackButtonTeacher: Story = () => (
+  <AppHeader
+    user={{ name: 'João', email: 'joao@example.com' }}
+    sessionInfo={baseSession}
+    notifications={sampleNotifications}
+    showCalendar
+    calendarContent={
+      <div className="p-4 text-text-700">Calendário do professor</div>
+    }
+    tutorial={{ visible: true, onClick: noop }}
+    backButton={{ label: 'MATEMÁTICA AVA', onClick: noop }}
+    showProfileInfo
+    onLogout={noop}
+    onNavigateToMyData={noop}
+    onNavigateByNotification={noop}
+  />
+);
