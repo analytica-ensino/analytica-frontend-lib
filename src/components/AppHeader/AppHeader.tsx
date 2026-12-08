@@ -22,6 +22,7 @@ import NotificationCard, {
 } from '../NotificationCard/NotificationCard';
 import { PageContainer } from '../PageContainer/PageContainer';
 import Text from '../Text/Text';
+import { Tooltip } from '../Tooltip/Tooltip';
 import { UserIcon } from '../UserIcon/UserIcon';
 import { useMobile } from '../../hooks/useMobile';
 import { syncDropdownState } from '../../utils/dropdown';
@@ -300,25 +301,36 @@ export const AppHeader = ({
               on narrow viewports. `object-left` keeps it left-aligned as it
               scales down. The actions never shrink. */}
           {backButton ? (
-            <button
-              type="button"
-              data-testid="app-header-back"
-              onClick={backButton.onClick}
-              aria-label={`Voltar para ${backButton.label.trim()}`}
-              title={backButton.label.trim()}
-              // Same colors as the tutorial button: `primary` is the
-              // foreground of `primary-800` in every theme.
-              className={`flex min-w-0 items-center gap-2 rounded-full border border-primary text-primary font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tutorialPadding}`}
+            // The design-system tooltip (AE-3394) shows the whole label only
+            // when the button cuts it. Below the button: it sits at the top.
+            <Tooltip
+              content={backButton.label.trim()}
+              disabled={
+                backButtonText(backButton.label) === backButton.label.trim()
+              }
+              position="bottom"
+              usePortal
+              className="min-w-0"
             >
-              <CaretLeftIcon
-                size={16}
-                aria-hidden="true"
-                className="shrink-0"
-              />
-              <span className="truncate">
-                {backButtonText(backButton.label)}
-              </span>
-            </button>
+              <button
+                type="button"
+                data-testid="app-header-back"
+                onClick={backButton.onClick}
+                aria-label={`Voltar para ${backButton.label.trim()}`}
+                // Same colors as the tutorial button: `primary` is the
+                // foreground of `primary-800` in every theme.
+                className={`flex min-w-0 items-center gap-2 rounded-full border border-primary text-primary font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tutorialPadding}`}
+              >
+                <CaretLeftIcon
+                  size={16}
+                  aria-hidden="true"
+                  className="shrink-0"
+                />
+                <span className="truncate">
+                  {backButtonText(backButton.label)}
+                </span>
+              </button>
+            </Tooltip>
           ) : (
             <BrandingLogo
               variant="main"

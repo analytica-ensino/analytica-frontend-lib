@@ -456,10 +456,53 @@ describe('AppHeader', () => {
         name: 'Voltar para Reforço de matemática',
       });
       expect(button).toHaveTextContent('Reforço de mate…');
-      expect(button).toHaveAttribute('title', 'Reforço de matemática');
 
       fireEvent.click(button);
       expect(onClick).toHaveBeenCalledTimes(1);
+    });
+
+    it('shows the whole cut label in the design-system tooltip, not the native one (AE-3394)', () => {
+      render(
+        <AppHeader
+          {...baseProps({
+            backButton: { label: 'Reforço de matemática', onClick: jest.fn() },
+          })}
+        />
+      );
+      const button = screen.getByTestId('app-header-back');
+      expect(button).not.toHaveAttribute('title');
+
+      fireEvent.mouseEnter(button.parentElement as HTMLElement);
+      const tooltip = screen.getByRole('tooltip');
+      expect(tooltip).toHaveTextContent('Reforço de matemática');
+      expect(tooltip.parentElement).toBe(document.body);
+      expect(button.parentElement).toHaveAttribute(
+        'aria-describedby',
+        tooltip.id
+      );
+
+      fireEvent.mouseLeave(button.parentElement as HTMLElement);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      fireEvent.focus(button);
+      fireEvent.focusIn(button);
+      expect(screen.getByRole('tooltip')).toHaveTextContent(
+        'Reforço de matemática'
+      );
+    });
+
+    it('has no tooltip when the label fits', () => {
+      render(
+        <AppHeader
+          {...baseProps({
+            backButton: { label: 'Leitura', onClick: jest.fn() },
+          })}
+        />
+      );
+      const button = screen.getByTestId('app-header-back');
+
+      expect(button).not.toHaveAttribute('title');
+      fireEvent.mouseEnter(button);
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     });
 
     it('is not there by default', () => {
