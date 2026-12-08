@@ -213,19 +213,18 @@ export const AiAssistantPanel = ({
       aria-label="Assistente de IA"
       data-testid="ai-assistant-panel"
       className={cn(
-        // Docked beside the page on large screens; over it on small ones
+        // Docked beside the page on large screens, which shrinks to make room
+        // and stays usable (AE-3395); over it on small ones
         'fixed inset-0 z-40 lg:relative lg:inset-auto lg:h-full lg:shrink-0',
-        'lg:w-[747px] lg:max-w-[55vw]',
+        // The history column widens the panel, and the page with it: 747px of
+        // chat, plus 404px of history (1151px, two thirds of a 1728px screen)
+        showHistory
+          ? 'lg:w-[1151px] lg:max-w-[67vw]'
+          : 'lg:w-[747px] lg:max-w-[55vw]',
         className
       )}
     >
-      <div
-        className={cn(
-          'absolute inset-0 flex flex-col overflow-hidden bg-secondary-50 shadow-soft-shadow-3',
-          // The history opens over the page instead of squeezing it
-          showHistory && 'lg:left-auto lg:w-[1151px] lg:max-w-[85vw]'
-        )}
-      >
+      <div className="absolute inset-0 flex flex-col overflow-hidden bg-secondary-50 shadow-soft-shadow-3">
         <div className="flex items-center h-[70px] shrink-0 justify-between gap-2 bg-primary-600 px-4">
           <div className="flex items-center gap-2">
             <IconButton
@@ -253,7 +252,7 @@ export const AiAssistantPanel = ({
 
         <div className="flex min-h-0 flex-1">
           {showHistory && (
-            <div className="flex w-[404px] max-w-[45%] shrink-0 flex-col border-r border-border-100 bg-background p-3">
+            <div className="flex w-[404px] max-w-[45%] shrink-0 flex-col border-r border-border-100 bg-background p-6">
               <ChatbotConversationList
                 className="border-r-0"
                 conversations={assistant.conversations.map((c) => ({
@@ -385,7 +384,8 @@ export interface AiAssistantButtonProps {
 
 /**
  * "✨ Assistente": opens the panel. Hidden while the panel is open; the host
- * shows it only with `useModules().hasAiAssistant`.
+ * shows it only with `useModules().hasAiAssistant`. Solid in the blue of the
+ * panel's header (AE-3396), as tall as the report's other actions (40px).
  */
 export const AiAssistantButton = ({
   className,
@@ -394,10 +394,14 @@ export const AiAssistantButton = ({
   if (!assistant || assistant.isOpen) return null;
   return (
     <Button
-      variant="outline"
-      size="small"
-      className={cn('!border-primary-100 !bg-primary-50', className)}
-      iconLeft={<SparkleIcon size={16} aria-hidden />}
+      variant="solid"
+      action="primary"
+      size="medium"
+      className={cn(
+        'border-primary-600 bg-primary-600 text-white hover:border-primary-700 hover:bg-primary-700 focus-visible:bg-primary-600 active:border-primary-800 active:bg-primary-800',
+        className
+      )}
+      iconLeft={<SparkleIcon size={18} aria-hidden />}
       onClick={assistant.open}
     >
       Assistente
