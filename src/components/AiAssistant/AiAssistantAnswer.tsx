@@ -1,15 +1,13 @@
 import { useState } from 'react';
-import {
-  CaretDownIcon,
-  CaretUpIcon,
-  PencilSimpleIcon,
-  PlusCircleIcon,
-  SparkleIcon,
-  TargetIcon,
-  ThumbsDownIcon,
-  ThumbsUpIcon,
-  WarningCircleIcon,
-} from '@phosphor-icons/react';
+import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
+import { CaretUpIcon } from '@phosphor-icons/react/dist/csr/CaretUp';
+import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
+import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle';
+import { StrategyIcon } from '@phosphor-icons/react/dist/csr/Strategy';
+import { TargetIcon } from '@phosphor-icons/react/dist/csr/Target';
+import { ThumbsDownIcon } from '@phosphor-icons/react/dist/csr/ThumbsDown';
+import { ThumbsUpIcon } from '@phosphor-icons/react/dist/csr/ThumbsUp';
+import { WarningCircleIcon } from '@phosphor-icons/react/dist/csr/WarningCircle';
 import Button from '../Button/Button';
 import IconButton from '../IconButton/IconButton';
 import Text from '../Text/Text';
@@ -79,7 +77,15 @@ const StateNotice = ({
   </div>
 );
 
-/** The draft of an action plan the answer suggests */
+/**
+ * The draft of an action plan the answer suggests, as the Figma draws it
+ * (Chatbot IA, AE-3400): an `info-900` card, the target in `info-500`, the
+ * description under the title and an outlined extra-small button with the
+ * action plan icon (the pencil once the plan exists). The button uses
+ * `info-100` instead of the Figma's `primary-100`: `primary-100` stays light in
+ * the dark themes, where `info-900` turns light too (1.1:1), while `info-100`
+ * keeps above 5:1 in both.
+ */
 const ActionPlanCard = ({
   message,
   onOpen,
@@ -92,28 +98,43 @@ const ActionPlanCard = ({
   const created = Boolean(message.actionPlanId);
   return (
     <div
-      className="flex flex-col gap-3 rounded-xl bg-primary-950 p-4"
+      className="flex flex-col gap-6 rounded-xl border border-border-100 bg-info-900 p-4"
       data-testid="ai-assistant-plan-card"
     >
-      <div className="flex items-center gap-2">
-        <TargetIcon size={20} className="text-text-50" aria-hidden />
-        <Text size="md" weight="bold" className="text-text-50">
-          Sugestão de plano de ação
-        </Text>
+      <div className="flex gap-2">
+        <TargetIcon
+          size={20}
+          className="shrink-0 text-info-500"
+          aria-hidden
+          data-testid="ai-assistant-plan-card-icon"
+        />
+        <div className="flex min-w-0 flex-col gap-1">
+          <Text size="md" weight="bold" className="text-text-50">
+            Sugestão de plano de ação
+          </Text>
+          <Text size="sm" className="whitespace-pre-wrap text-text-50">
+            {draft.description}
+          </Text>
+        </div>
       </div>
-      <Text size="sm" className="whitespace-pre-wrap text-text-50">
-        {draft.description}
-      </Text>
       {onOpen && (
         <Button
           variant="outline"
-          size="small"
-          className="self-end !border-text-50 !text-text-50 hover:!bg-primary-900"
+          size="extra-small"
+          className="self-end !border-info-100 !text-info-100 hover:!bg-info-800"
           iconLeft={
             created ? (
-              <PencilSimpleIcon size={16} aria-hidden />
+              <PencilSimpleIcon
+                size={12}
+                aria-hidden
+                data-testid="ai-assistant-plan-edit-icon"
+              />
             ) : (
-              <PlusCircleIcon size={16} aria-hidden />
+              <StrategyIcon
+                size={12}
+                aria-hidden
+                data-testid="ai-assistant-plan-create-icon"
+              />
             )
           }
           onClick={() => onOpen(message)}
