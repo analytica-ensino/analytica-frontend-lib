@@ -83,9 +83,10 @@ describe('TruncatedText', () => {
         <span data-testid="nested">Conteúdo aninhado</span>
       </TruncatedText>
     );
-    // No string content to fall back to, no override → tooltip disabled,
-    // so the children render directly without any inline-flex wrapper to hover.
-    expect(container.querySelector('.inline-flex')).not.toBeInTheDocument();
+    // No string content to fall back to, no override → tooltip disabled.
+    // The wrapper stays (a portal tooltip keeps its trigger mounted), but
+    // hovering it opens nothing.
+    hoverTrigger(container);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
     expect(screen.getByTestId('nested')).toBeInTheDocument();
   });
@@ -193,8 +194,7 @@ describe('TruncatedText — tooltipOnlyWhenTruncated', () => {
       <TruncatedText tooltipOnlyWhenTruncated>História</TruncatedText>
     );
 
-    expect(container.querySelector('.inline-flex')).not.toBeInTheDocument();
-    fireEvent.mouseEnter(screen.getByText('História'));
+    hoverTrigger(container);
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
@@ -212,7 +212,7 @@ describe('TruncatedText — tooltipOnlyWhenTruncated', () => {
     );
   });
 
-  it('keeps measuring the element after the tooltip comes and goes', () => {
+  it('keeps the same element, measured, while the tooltip comes and goes', () => {
     const observed: Element[] = [];
     let callback: () => void = () => undefined;
     const original = globalThis.ResizeObserver;
@@ -229,16 +229,23 @@ describe('TruncatedText — tooltipOnlyWhenTruncated', () => {
     const { container } = render(
       <TruncatedText tooltipOnlyWhenTruncated>Texto</TruncatedText>
     );
+    const text = screen.getByText('Texto');
 
     setSizes(300, 100);
     act(() => callback());
-    expect(container.querySelector('.inline-flex')).toBeInTheDocument();
-    expect(observed.at(-1)).toBe(screen.getByText('Texto'));
+    hoverTrigger(container);
+    expect(screen.getByRole('tooltip')).toHaveTextContent('Texto');
+    expect(screen.getByText('Texto', { selector: 'span.truncate' })).toBe(text);
 
+    fireEvent.mouseLeave(
+      container.querySelector('.inline-flex') as HTMLElement
+    );
+    fireEvent.mouseOut(container.querySelector('.inline-flex') as HTMLElement);
     setSizes(100, 100);
     act(() => callback());
-    expect(container.querySelector('.inline-flex')).not.toBeInTheDocument();
-    expect(observed.at(-1)).toBe(screen.getByText('Texto'));
+    hoverTrigger(container);
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    expect(observed).toEqual([text]);
     globalThis.ResizeObserver = original;
   });
 });

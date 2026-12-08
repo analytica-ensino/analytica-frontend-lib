@@ -22,7 +22,9 @@ import NotificationCard, {
 } from '../NotificationCard/NotificationCard';
 import { PageContainer } from '../PageContainer/PageContainer';
 import Text from '../Text/Text';
+import { Tooltip } from '../Tooltip/Tooltip';
 import { UserIcon } from '../UserIcon/UserIcon';
+import { useIsTruncated } from '../../hooks/useIsTruncated';
 import { useMobile } from '../../hooks/useMobile';
 import { syncDropdownState } from '../../utils/dropdown';
 import {
@@ -284,6 +286,14 @@ export const AppHeader = ({
     'px-4 py-2 text-sm'
   );
 
+  // The back button's label is cut two ways: at 15 characters, and by the
+  // header's width on a narrow screen, where even a shorter one may not fit.
+  const backLabel = backButton?.label.trim() ?? '';
+  const backText = backButtonText(backLabel);
+  const { ref: backTextRef, isTruncated: backTextCut } =
+    useIsTruncated(backText);
+  const backLabelCut = backText !== backLabel || backTextCut;
+
   return (
     <header
       data-component="AppHeader"
@@ -300,25 +310,34 @@ export const AppHeader = ({
               on narrow viewports. `object-left` keeps it left-aligned as it
               scales down. The actions never shrink. */}
           {backButton ? (
-            <button
-              type="button"
-              data-testid="app-header-back"
-              onClick={backButton.onClick}
-              aria-label={`Voltar para ${backButton.label.trim()}`}
-              title={backButton.label.trim()}
-              // Same colors as the tutorial button: `primary` is the
-              // foreground of `primary-800` in every theme.
-              className={`flex min-w-0 items-center gap-2 rounded-full border border-primary text-primary font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tutorialPadding}`}
+            // The design-system tooltip (AE-3394) shows the whole label only
+            // when the button cuts it. Below the button: it sits at the top.
+            <Tooltip
+              content={backLabel}
+              disabled={!backLabelCut}
+              position="bottom"
+              usePortal
+              className="min-w-0"
             >
-              <CaretLeftIcon
-                size={16}
-                aria-hidden="true"
-                className="shrink-0"
-              />
-              <span className="truncate">
-                {backButtonText(backButton.label)}
-              </span>
-            </button>
+              <button
+                type="button"
+                data-testid="app-header-back"
+                onClick={backButton.onClick}
+                aria-label={`Voltar para ${backLabel}`}
+                // Same colors as the tutorial button: `primary` is the
+                // foreground of `primary-800` in every theme.
+                className={`flex min-w-0 items-center gap-2 rounded-full border border-primary text-primary font-medium whitespace-nowrap cursor-pointer transition-colors hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${tutorialPadding}`}
+              >
+                <CaretLeftIcon
+                  size={16}
+                  aria-hidden="true"
+                  className="shrink-0"
+                />
+                <span ref={backTextRef} className="truncate">
+                  {backText}
+                </span>
+              </button>
+            </Tooltip>
           ) : (
             <BrandingLogo
               variant="main"

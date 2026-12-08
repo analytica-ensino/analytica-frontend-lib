@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import Tooltip from './Tooltip';
 
@@ -117,16 +117,17 @@ describe('Tooltip', () => {
       expect(screen.getByRole('tooltip')).toHaveClass('!invisible');
     });
 
-    it('does not reopen by itself when enabled again after closing while open', () => {
+    it('does not reopen by itself when enabled again after the pointer left', () => {
       const { rerender } = render(
         <Tooltip content="Tooltip text" usePortal>
           <span>Hover me</span>
         </Tooltip>
       );
-      fireEvent.mouseEnter(
-        screen.getByText('Hover me').parentElement as HTMLElement
-      );
+      const trigger = screen.getByText('Hover me').parentElement as HTMLElement;
+      fireEvent.mouseEnter(trigger);
       expect(screen.getByRole('tooltip')).toBeInTheDocument();
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseOut(trigger);
 
       rerender(
         <Tooltip content="Tooltip text" disabled usePortal>
@@ -544,6 +545,152 @@ describe('Tooltip', () => {
     it('opens below when there is no room above', () => {
       layout({ left: 500, top: 10 });
       expect(open()).toHaveStyle({ top: '38px' });
+    });
+  });
+
+  describe('Portal — the pointer can rest on the tooltip (WCAG 1.4.13)', () => {
+    const setup = () => {
+      render(
+        <Tooltip content="Reforço de matemática" usePortal>
+          <span>Gatilho</span>
+        </Tooltip>
+      );
+      const trigger = screen.getByText('Gatilho').parentElement as HTMLElement;
+      fireEvent.mouseEnter(trigger);
+      return { trigger, tooltip: screen.getByRole('tooltip') };
+    };
+    /** Lets the wait after the pointer leaves run out. */
+    const waitOut = () => act(() => jest.advanceTimersByTime(200));
+
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    it('stays open while the pointer moves from the trigger onto it', () => {
+      const { trigger, tooltip } = setup();
+
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseEnter(tooltip);
+      waitOut();
+
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    });
+
+    it('closes once the pointer leaves the tooltip too', () => {
+      const { trigger, tooltip } = setup();
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseEnter(tooltip);
+
+      fireEvent.mouseLeave(tooltip);
+      waitOut();
+
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('closes when the pointer leaves the trigger elsewhere', () => {
+      const { trigger } = setup();
+
+      fireEvent.mouseLeave(trigger);
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+      waitOut();
+
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+
+    it('stays open when the pointer comes back to the trigger in time', () => {
+      const { trigger } = setup();
+
+      fireEvent.mouseLeave(trigger);
+      fireEvent.mouseEnter(trigger);
+      waitOut();
+
+      expect(screen.getByRole('tooltip')).toBeInTheDocument();
+    });
+
+    it('closes at once when the focus leaves', () => {
+      const { trigger } = setup();
+
+      fireEvent.focusOut(trigger);
+
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    });
+  });
+
+  describe('Portal — turning on and off in place', () => {
+    it('keeps the trigger and its focus, and opens once on for the focused trigger', () => {
+      const { rerender } = render(
+        <Tooltip content="MATEMÁTICA AVA" disabled usePortal>
+          <button type="button">Voltar</button>
+        </Tooltip>
+      );
+      const button = screen.getByRole('button', { name: 'Voltar' });
+      button.focus();
+
+      rerender(
+        <Tooltip content="MATEMÁTICA AVA" usePortal>
+          <button type="button">Voltar</button>
+        </Tooltip>
+      );
+
+      expect(screen.getByRole('button', { name: 'Voltar' })).toBe(button);
+      expect(button).toHaveFocus();
+      expect(screen.getByRole('tooltip')).toHaveTextContent('MATEMÁTICA AVA');
+
+      rerender(
+        <Tooltip content="MATEMÁTICA AVA" disabled usePortal>
+          <button type="button">Voltar</button>
+        </Tooltip>
+      );
+      expect(screen.getByRole('button', { name: 'Voltar' })).toBe(button);
+      expect(button).toHaveFocus();
+      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      expect(button.parentElement).not.toHaveAttribute('aria-describedby');
+    });
+  });
+
+  describe('Portal — bridge over the gap to the trigger', () => {
+    const openAt = (position: 'top' | 'bottom', triggerTop: number) => {
+      jest
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockReturnValue({
+          left: 500,
+          right: 540,
+          top: triggerTop,
+          bottom: triggerTop + 20,
+          width: 40,
+          height: 20,
+          x: 500,
+          y: triggerTop,
+          toJSON: () => ({}),
+        });
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetWidth', 'get')
+        .mockReturnValue(200);
+      jest
+        .spyOn(HTMLElement.prototype, 'offsetHeight', 'get')
+        .mockReturnValue(40);
+      render(
+        <Tooltip content="Texto" position={position} usePortal>
+          <span>Gatilho</span>
+        </Tooltip>
+      );
+      fireEvent.mouseEnter(
+        screen.getByText('Gatilho').parentElement as HTMLElement
+      );
+      return screen.getByRole('tooltip');
+    };
+
+    afterEach(() => jest.restoreAllMocks());
+
+    it('covers the gap above a tooltip that opens below', () => {
+      expect(openAt('bottom', 300)).toHaveClass('before:-top-2', 'before:h-2');
+    });
+
+    it('covers the gap below a tooltip that opens above', () => {
+      expect(openAt('top', 300)).toHaveClass('before:-bottom-2');
+    });
+
+    it('follows the tooltip when it has to open on the other side', () => {
+      expect(openAt('top', 10)).toHaveClass('before:-top-2');
     });
   });
 });
