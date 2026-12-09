@@ -50,6 +50,8 @@ export interface AiAssistantContextValue {
   startNewConversation: () => void;
   openConversation: (conversationId: string) => Promise<void>;
   send: (question: string) => Promise<void>;
+  /** Asks again the question of an answer that failed, in its place */
+  retry: (answerId: string) => Promise<void>;
   rate: (
     messageId: string,
     feedback: AiAssistantFeedback | null
@@ -99,6 +101,9 @@ export const AiAssistantProvider = ({
   const [search, setSearch] = useState('');
   const apiRef = useRef(apiClient);
   apiRef.current = apiClient;
+  // Changes whenever another conversation takes the screen, so an answer that
+  // arrives late lands nowhere instead of in the conversation now open
+  const viewRef = useRef(0);
 
   const refreshUsage = useCallback(async () => {
     try {
@@ -135,16 +140,20 @@ export const AiAssistantProvider = ({
   }, [isOpen, showHistory, search, refreshConversations]);
 
   const openConversation = useCallback(async (id: string) => {
+    viewRef.current += 1;
+    const view = viewRef.current;
     setIsOpen(true);
     setConversationId(id);
     setMessages([]);
     setIsLoadingConversation(true);
     try {
-      setMessages(await getAiAssistantConversation(apiRef.current, id));
+      const loaded = await getAiAssistantConversation(apiRef.current, id);
+      if (view === viewRef.current) setMessages(loaded);
     } catch {
-      setConversationId(null);
+      if (view === viewRef.current) setConversationId(null);
     } finally {
-      setIsLoadingConversation(false);
+      // Another conversation opened meanwhile: its own load ends the spinner
+      if (view === viewRef.current) setIsLoadingConversation(false);
     }
   }, []);
 
@@ -153,12 +162,20 @@ export const AiAssistantProvider = ({
   }, [initialConversationId, openConversation]);
 
   const startNewConversation = useCallback(() => {
+    viewRef.current += 1;
     setConversationId(null);
     setMessages([]);
+    // A load still on its way no longer ends the spinner: this does
+    setIsLoadingConversation(false);
   }, []);
 
-  const send = useCallback(
-    async (question: string) => {
+  /**
+   * Ask a question. `restore` is what the pending question stands for (the
+   * failed pair a retry took off the screen): it comes back when the question
+   * is refused by a limit, so the person keeps what they tried to send.
+   */
+  const submit = useCallback(
+    async (question: string, restore: AiAssistantMessage[] = []) => {
       const text = question.trim();
       if (!text || isSending) return;
       const pending: AiAssistantMessage = {
@@ -173,6 +190,7 @@ export const AiAssistantProvider = ({
         insufficientData: false,
         actionPlanId: null,
       };
+      const view = viewRef.current;
       setMessages((current) => [...current, pending]);
       setIsSending(true);
       try {
@@ -181,22 +199,32 @@ export const AiAssistantProvider = ({
           text,
           conversationId
         );
+        setUsage(exchange.usage);
+        setLimitError(null);
+        if (showHistory) refreshConversations(search);
+        // The person left for another conversation: the answer stays saved
+        // in its own, and only the month's usage is news here
+        if (view !== viewRef.current) return;
         setConversationId(exchange.conversationId);
         setMessages((current) => [
           ...current.filter((message) => message.id !== pending.id),
           exchange.question,
           exchange.answer,
         ]);
-        setUsage(exchange.usage);
-        setLimitError(null);
-        if (showHistory) refreshConversations(search);
       } catch (error) {
         const refusal = toAiAssistantSendError(error);
+        // A monthly limit holds whatever conversation is open
+        if (refusal.kind === 'limit') setLimitError(refusal);
+        if (view !== viewRef.current) return;
+        // The backend saves the attempt before refusing it; the next question
+        // (a retry included) goes to that conversation, not to a new one
+        if (refusal.conversationId) setConversationId(refusal.conversationId);
         if (refusal.kind === 'limit') {
           setMessages((current) =>
-            current.filter((message) => message.id !== pending.id)
+            current.flatMap((message) =>
+              message.id === pending.id ? restore : [message]
+            )
           );
-          setLimitError(refusal);
           return;
         }
         setMessages((current) => [
@@ -215,6 +243,26 @@ export const AiAssistantProvider = ({
       }
     },
     [conversationId, isSending, refreshConversations, search, showHistory]
+  );
+
+  const send = useCallback((question: string) => submit(question), [submit]);
+
+  const retry = useCallback(
+    async (answerId: string) => {
+      const index = messages.findIndex((m) => m.id === answerId);
+      const question = messages
+        .slice(0, Math.max(index, 0))
+        .reverse()
+        .find((m) => m.role === AI_ASSISTANT_ROLE.USER);
+      if (index < 0 || !question || isSending) return;
+      // The failed pair leaves the screen and the question comes back at the
+      // end, so the conversation reads as one question and its answer. A
+      // reopened conversation still lists the failed pair: the backend keeps it
+      const dropped = new Set([answerId, question.id]);
+      setMessages((current) => current.filter((m) => !dropped.has(m.id)));
+      await submit(question.content, [question, messages[index]]);
+    },
+    [isSending, messages, submit]
   );
 
   const rate = useCallback(
@@ -284,6 +332,7 @@ export const AiAssistantProvider = ({
       startNewConversation,
       openConversation,
       send,
+      retry,
       rate,
       deleteConversation,
       setSearch,
@@ -305,6 +354,7 @@ export const AiAssistantProvider = ({
       startNewConversation,
       openConversation,
       send,
+      retry,
       rate,
       deleteConversation,
       markPlanCreated,

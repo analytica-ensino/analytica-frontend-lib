@@ -314,6 +314,342 @@ describe('AiAssistantPanel (AE-3362)', () => {
     expect(screen.queryByLabelText('Resposta útil')).toBeNull();
   });
 
+  it('asks again with "Tentar novamente", in place of the failed answer (AE-3398)', async () => {
+    const error = Object.assign(new Error('502'), {
+      response: { status: 502, data: { message: 'Instabilidade.' } },
+    });
+    const api = makeApi();
+    const answered = api.post.getMockImplementation();
+    api.post
+      .mockRejectedValueOnce(error)
+      .mockImplementationOnce(answered as never);
+    renderPanel(api);
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tentar novamente' })
+    );
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenLastCalledWith('/ai-assistant/messages', {
+      question: 'Oi',
+    });
+    expect(await screen.findByText('Como vai?')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Não foi possível gerar a resposta')
+    ).not.toBeInTheDocument();
+    // The failed question left with its answer: the one asked again replaced it
+    expect(screen.queryByText('Oi')).not.toBeInTheDocument();
+  });
+
+  it('keeps the failed question when the retry hits the limit', async () => {
+    const failed = Object.assign(new Error('502'), {
+      response: { status: 502, data: { message: 'Instabilidade.' } },
+    });
+    const limited = Object.assign(new Error('429'), {
+      response: {
+        status: 429,
+        data: {
+          message: 'limite',
+          limit: 'INSTITUTION_TOKENS',
+          renewsAt: '2026-12-01T03:00:00.000Z',
+        },
+      },
+    });
+    const api = makeApi({
+      post: jest
+        .fn()
+        .mockRejectedValueOnce(failed)
+        .mockRejectedValueOnce(limited),
+    });
+    renderPanel(api);
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tentar novamente' })
+    );
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Mensagem para o assistente')).toBeDisabled()
+    );
+    expect(screen.getByText('Oi')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-assistant-answer-error')).toHaveTextContent(
+      'Instabilidade.'
+    );
+  });
+
+  describe('an answer that arrives after another conversation was opened', () => {
+    const failedIn = (conversationId: string) =>
+      Object.assign(new Error('502'), {
+        response: {
+          status: 502,
+          data: { message: 'Instabilidade.', conversationId },
+        },
+      });
+
+    /** Asks in a new conversation, holds the retry and opens "Conversa antiga" */
+    const retryThenOpenOther = async (api: ReturnType<typeof makeApi>) => {
+      let settle: (outcome: {
+        error?: unknown;
+        value?: unknown;
+      }) => void = () => {};
+      const held = new Promise((resolve, reject) => {
+        settle = ({ error, value }) => (error ? reject(error) : resolve(value));
+      });
+      api.post
+        .mockRejectedValueOnce(failedIn('c-a'))
+        .mockImplementationOnce(() => held as never);
+      renderPanel(api);
+      await open();
+      await userEvent.type(
+        screen.getByLabelText('Mensagem para o assistente'),
+        'Oi{enter}'
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Tentar novamente' })
+      );
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+
+      await userEvent.click(screen.getByLabelText('Mostrar histórico'));
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      await userEvent.click(await screen.findByText('Conversa antiga'));
+      expect(await screen.findByText('Pergunta antiga')).toBeInTheDocument();
+      return settle;
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers({ advanceTimers: true });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('keeps a late failure out of the open conversation and its next question', async () => {
+      const api = makeApi();
+      const answered = api.post.getMockImplementation();
+      const settle = await retryThenOpenOther(api);
+
+      await act(async () => settle({ error: failedIn('c-a') }));
+
+      expect(
+        screen.queryByText('Não foi possível gerar a resposta')
+      ).not.toBeInTheDocument();
+      api.post.mockImplementationOnce(answered as never);
+      await userEvent.type(
+        screen.getByLabelText('Mensagem para o assistente'),
+        'E agora?{enter}'
+      );
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(3));
+      expect(api.post).toHaveBeenLastCalledWith('/ai-assistant/messages', {
+        question: 'E agora?',
+        conversationId: 'c-9',
+      });
+    });
+
+    it('keeps a late answer out of the open conversation, still counting it', async () => {
+      const api = makeApi();
+      const answered = api.post.getMockImplementation() as () => Promise<{
+        data: { data: object };
+      }>;
+      const settle = await retryThenOpenOther(api);
+
+      await act(async () => settle({ value: await answered() }));
+
+      expect(screen.queryByText('Como vai?')).not.toBeInTheDocument();
+      expect(screen.getByText('Pergunta antiga')).toBeInTheDocument();
+      expect(screen.getByTestId('ai-assistant-usage-card')).toHaveTextContent(
+        'Resta 1 pergunta neste mês.'
+      );
+    });
+  });
+
+  describe('a conversation that loads after leaving it', () => {
+    /** "Lenta" loads only on `release()`; "Rápida" at once */
+    const renderWithSlowConversation = async () => {
+      let release: () => void = () => {};
+      const slow = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const api = makeApi();
+      const fallback = api.get.getMockImplementation() as (
+        url: string
+      ) => Promise<unknown>;
+      const messagesOf = (id: string, content: string) => ({
+        data: {
+          data: {
+            messages: [
+              {
+                id: `q-${id}`,
+                role: 'user',
+                content,
+                createdAt: '2025-05-05T12:35:00Z',
+              },
+            ],
+          },
+        },
+      });
+      const get = async (url: string) => {
+        if (url === '/ai-assistant/conversations') {
+          return {
+            data: {
+              data: {
+                conversations: [
+                  { id: 'c-slow', title: 'Lenta', lastMessageAt: null },
+                  { id: 'c-fast', title: 'Rápida', lastMessageAt: null },
+                ],
+              },
+            },
+          };
+        }
+        if (url === '/ai-assistant/conversations/c-slow') {
+          await slow;
+          return messagesOf('slow', 'Pergunta da lenta');
+        }
+        if (url === '/ai-assistant/conversations/c-fast') {
+          return messagesOf('fast', 'Pergunta da rápida');
+        }
+        return fallback(url);
+      };
+      api.get.mockImplementation(get as never);
+      renderPanel(api);
+      await open();
+      await userEvent.click(screen.getByLabelText('Mostrar histórico'));
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      await userEvent.click(await screen.findByText('Lenta'));
+      return release;
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers({ advanceTimers: true });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('shows the conversation opened last, even when the one before loads later', async () => {
+      const release = await renderWithSlowConversation();
+
+      await userEvent.click(screen.getByText('Rápida'));
+      expect(await screen.findByText('Pergunta da rápida')).toBeInTheDocument();
+      await act(async () => release());
+
+      expect(screen.getByText('Pergunta da rápida')).toBeInTheDocument();
+      expect(screen.queryByText('Pergunta da lenta')).not.toBeInTheDocument();
+    });
+
+    it('welcomes a new conversation started before the load ends', async () => {
+      const release = await renderWithSlowConversation();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /Nova conversa/ })
+      );
+      expect(
+        await screen.findByText('Olá, Ana! Como posso ajudar?')
+      ).toBeInTheDocument();
+      await act(async () => release());
+
+      expect(
+        screen.getByText('Olá, Ana! Como posso ajudar?')
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Pergunta da lenta')).not.toBeInTheDocument();
+    });
+  });
+
+  it('asks again in the conversation the failed first question was saved in', async () => {
+    const error = Object.assign(new Error('502'), {
+      response: {
+        status: 502,
+        data: { message: 'Instabilidade.', conversationId: 'c-saved' },
+      },
+    });
+    const api = makeApi();
+    const answered = api.post.getMockImplementation();
+    api.post
+      .mockRejectedValueOnce(error)
+      .mockImplementationOnce(answered as never);
+    renderPanel(api);
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tentar novamente' })
+    );
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenNthCalledWith(1, '/ai-assistant/messages', {
+      question: 'Oi',
+    });
+    expect(api.post).toHaveBeenLastCalledWith('/ai-assistant/messages', {
+      question: 'Oi',
+      conversationId: 'c-saved',
+    });
+  });
+
+  it('shows the server timeout as the instability, not its own words', async () => {
+    const error = Object.assign(new Error('503'), {
+      response: {
+        status: 503,
+        data: {
+          message:
+            "Request timed out after 55000 ms on route '/ai-assistant/messages'",
+        },
+      },
+    });
+    renderPanel(makeApi({ post: jest.fn().mockRejectedValue(error) }));
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    expect(
+      await screen.findByText(
+        'Houve uma instabilidade ao consultar os relatórios. Nenhuma pergunta foi descontada.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Request timed out/)).toBeNull();
+  });
+
+  it('searches with the design system field and clears it with its own button (AE-3401)', async () => {
+    jest.useFakeTimers({ advanceTimers: true });
+    const api = renderPanel();
+    await open();
+    await userEvent.click(screen.getByLabelText('Mostrar histórico'));
+
+    const field = screen.getByRole('searchbox', { name: 'Buscar conversas' });
+    // type="search" is what drew the browser's own "×"
+    expect(field).toHaveAttribute('type', 'text');
+    await userEvent.type(field, 'antiga');
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    expect(field).toHaveValue('');
+    expect(api.get).toHaveBeenLastCalledWith('/ai-assistant/conversations', {
+      params: { page: 1, limit: 50 },
+    });
+    jest.useRealTimers();
+  });
+
   it('lists, searches, reopens and deletes conversations from the history', async () => {
     jest.useFakeTimers({ advanceTimers: true });
     const api = renderPanel();
@@ -343,10 +679,11 @@ describe('AiAssistantPanel (AE-3362)', () => {
       'true'
     );
 
+    // The trash of the row (AE-3402), no "⋮" menu in between
+    expect(screen.queryByLabelText(/Opções da conversa/)).toBeNull();
     await userEvent.click(
-      screen.getByLabelText('Opções da conversa Conversa antiga')
+      screen.getByRole('button', { name: 'Excluir conversa Conversa antiga' })
     );
-    await userEvent.click(await screen.findByText('Apagar'));
     await userEvent.click(
       within(
         (await screen.findByText('Apagar conversa?')).closest(

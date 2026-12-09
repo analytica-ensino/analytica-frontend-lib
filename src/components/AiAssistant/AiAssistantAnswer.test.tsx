@@ -102,3 +102,93 @@ describe('AiAssistantAnswer action plan card (AE-3400)', () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe('AiAssistantAnswer failed answer (AE-3398)', () => {
+  const failed = (overrides: Partial<AiAssistantMessage> = {}) =>
+    answer({
+      content:
+        'Houve uma instabilidade ao consultar os relatórios. Nenhuma pergunta foi descontada.',
+      status: AI_ASSISTANT_MESSAGE_STATUS.ERROR,
+      actionPlanDraft: null,
+      failed: true,
+      ...overrides,
+    });
+
+  it('draws the Figma card: border, red warning, reason and "Tentar novamente"', async () => {
+    const onRetry = jest.fn();
+    render(<AiAssistantAnswer message={failed()} onRetry={onRetry} />);
+
+    const card = screen.getByRole('alert');
+    expect(card).toHaveClass('rounded-xl', 'border', 'border-border-200');
+    expect(
+      within(card).getByTestId('ai-assistant-answer-error-icon')
+    ).toHaveClass('text-error-700');
+    expect(
+      within(card).getByText('Não foi possível gerar a resposta')
+    ).toBeInTheDocument();
+    expect(
+      within(card).getByText(/Houve uma instabilidade/)
+    ).toBeInTheDocument();
+    // Nothing was generated: no AI strip, no rating
+    expect(screen.queryByText(/Resposta gerada por IA/)).toBeNull();
+    expect(screen.queryByLabelText('Resposta útil')).toBeNull();
+
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Tentar novamente' })
+    );
+    expect(onRetry).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the button disabled while it cannot ask', () => {
+    render(
+      <AiAssistantAnswer message={failed()} onRetry={jest.fn()} retryDisabled />
+    );
+
+    expect(
+      screen.getByRole('button', { name: 'Tentar novamente' })
+    ).toBeDisabled();
+  });
+
+  it('shows a failed answer of a reopened conversation as failed too', () => {
+    render(
+      <AiAssistantAnswer
+        message={failed({ failed: undefined })}
+        onRate={jest.fn()}
+        onRetry={jest.fn()}
+      />
+    );
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Não foi possível gerar a resposta'
+    );
+    expect(screen.queryByLabelText('Resposta útil')).toBeNull();
+  });
+
+  it('falls back to the instability message when the failure has no text', () => {
+    render(<AiAssistantAnswer message={failed({ content: '' })} />);
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Houve uma instabilidade ao consultar os relatórios. Nenhuma pergunta foi descontada.'
+    );
+  });
+});
+
+describe('AiAssistantAnswer without enough data (AE-3399)', () => {
+  it('draws the warning seal on a red disc, with the text under the title', () => {
+    render(
+      <AiAssistantAnswer
+        message={answer({ insufficientData: true, actionPlanDraft: null })}
+      />
+    );
+
+    const notice = screen.getByTestId('ai-assistant-insufficient-data');
+    expect(
+      within(notice).getByTestId('ai-assistant-insufficient-data-icon')
+    ).toHaveClass('rounded-full', 'bg-error-600', 'text-white');
+    const title = within(notice).getByText('Não encontrei dados suficientes');
+    const text = within(notice).getByText(/Ainda não há resultados/);
+    // The text is not in the title's row: it starts under the icon
+    expect(title.parentElement).not.toContainElement(text);
+    expect(screen.getByText(/Resposta gerada por IA/)).toBeInTheDocument();
+  });
+});

@@ -1,6 +1,9 @@
-import type {
-  AiAssistantSource,
-  AiAssistantUsage,
+import {
+  AI_ASSISTANT_MESSAGE_STATUS,
+  AI_ASSISTANT_ROLE,
+  type AiAssistantMessage,
+  type AiAssistantSource,
+  type AiAssistantUsage,
 } from '../../types/aiAssistant';
 
 /**
@@ -206,3 +209,17 @@ export const getAiAssistantSourcesSchoolId = (
     ? schoolId
     : undefined;
 };
+
+/**
+ * Whether an answer could not be generated: refused just now (`failed`) or
+ * saved as an error by the backend, as a reopened conversation brings it
+ * (AE-3398)
+ * @param {AiAssistantMessage} message - A message of the conversation
+ * @returns {boolean} True for an answer that failed
+ */
+export const isAiAssistantAnswerFailed = (
+  message: AiAssistantMessage
+): boolean =>
+  message.role === AI_ASSISTANT_ROLE.ASSISTANT &&
+  (message.failed === true ||
+    message.status === AI_ASSISTANT_MESSAGE_STATUS.ERROR);

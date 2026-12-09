@@ -64,7 +64,12 @@ export const toAiAssistantSendError = (
     error as {
       response?: {
         status?: number;
-        data?: { message?: string; limit?: string; renewsAt?: string };
+        data?: {
+          message?: string;
+          limit?: string;
+          renewsAt?: string;
+          conversationId?: string;
+        };
       };
     } | null
   )?.response;
@@ -75,17 +80,24 @@ export const toAiAssistantSendError = (
       message: data?.message ?? '',
       limit: data?.limit as AiAssistantSendError['limit'],
       renewsAt: data?.renewsAt,
+      ...(data?.conversationId && { conversationId: data.conversationId }),
     };
   }
   if (response?.status === 502) {
     return {
       kind: 'failed',
       message: data?.message ?? AI_ASSISTANT_FAILED_MESSAGE,
+      ...(data?.conversationId && { conversationId: data.conversationId }),
     };
   }
+  // A 4xx explains itself to the person (assistant off, question too long); a
+  // 5xx or a dropped request carries the server's words ("Request timed out
+  // after 55000 ms on route…"), which mean nothing to them (AE-3398)
+  const status = response?.status ?? 0;
+  const explained = status >= 400 && status < 500 ? data?.message : undefined;
   return {
     kind: 'unexpected',
-    message: data?.message ?? AI_ASSISTANT_FAILED_MESSAGE,
+    message: explained || AI_ASSISTANT_FAILED_MESSAGE,
   };
 };
 

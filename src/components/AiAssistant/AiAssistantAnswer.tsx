@@ -1,7 +1,9 @@
 import { useState } from 'react';
+import { ArrowCounterClockwiseIcon } from '@phosphor-icons/react/dist/csr/ArrowCounterClockwise';
 import { CaretDownIcon } from '@phosphor-icons/react/dist/csr/CaretDown';
 import { CaretUpIcon } from '@phosphor-icons/react/dist/csr/CaretUp';
 import { PencilSimpleIcon } from '@phosphor-icons/react/dist/csr/PencilSimple';
+import { SealWarningIcon } from '@phosphor-icons/react/dist/csr/SealWarning';
 import { SparkleIcon } from '@phosphor-icons/react/dist/csr/Sparkle';
 import { StrategyIcon } from '@phosphor-icons/react/dist/csr/Strategy';
 import { TargetIcon } from '@phosphor-icons/react/dist/csr/Target';
@@ -18,13 +20,21 @@ import {
   type AiAssistantFeedback,
   type AiAssistantMessage,
 } from '../../types/aiAssistant';
-import { formatAiAssistantDataUpdatedAt } from './aiAssistant.utils';
+import {
+  formatAiAssistantDataUpdatedAt,
+  isAiAssistantAnswerFailed,
+} from './aiAssistant.utils';
+import { AI_ASSISTANT_FAILED_MESSAGE } from './aiAssistantApi';
 
 export interface AiAssistantAnswerProps {
   message: AiAssistantMessage;
   onRate?: (feedback: AiAssistantFeedback | null) => void;
   /** "Criar plano de ação" / "Editar plano de ação" of the draft card */
   onOpenActionPlan?: (message: AiAssistantMessage) => void;
+  /** "Tentar novamente" of an answer that failed */
+  onRetry?: () => void;
+  /** While another question is on its way, or the month's limit is reached */
+  retryDisabled?: boolean;
 }
 
 /**
@@ -52,28 +62,81 @@ export const AiGeneratedBanner = () => (
   </div>
 );
 
-/** A state of an answer that is a title and an explanation */
-const StateNotice = ({
-  title,
-  description,
-}: {
-  title: string;
-  description: string;
-}) => (
-  <div className="flex gap-3">
-    <WarningCircleIcon
-      size={24}
-      className="shrink-0 text-text-700"
-      aria-hidden
-    />
-    <div className="flex flex-col gap-1">
+/**
+ * "Não encontrei dados suficientes" as the Figma draws it (Chatbot IA,
+ * AE-3399): the warning seal on a red disc beside the title, the explanation
+ * under both.
+ */
+const InsufficientDataNotice = () => (
+  <div
+    className="flex flex-col gap-2"
+    data-testid="ai-assistant-insufficient-data"
+  >
+    <div className="flex items-center gap-2">
+      <span
+        className="flex size-7 shrink-0 items-center justify-center rounded-full bg-error-600 text-white"
+        data-testid="ai-assistant-insufficient-data-icon"
+      >
+        <SealWarningIcon size={16} aria-hidden />
+      </span>
       <Text size="md" weight="bold" className="text-text-950">
-        {title}
-      </Text>
-      <Text size="sm" className="text-text-700">
-        {description}
+        Não encontrei dados suficientes
       </Text>
     </div>
+    <Text size="md" className="text-text-950">
+      Ainda não há resultados cadastrados. Tente alterar o período ou verificar
+      se as informações já foram publicadas.
+    </Text>
+  </div>
+);
+
+/**
+ * An answer that could not be generated, as the Figma draws it (Chatbot IA,
+ * AE-3398): a bordered card with the red warning, the reason and "Tentar
+ * novamente". No AI strip: nothing here was generated.
+ */
+const FailedAnswer = ({
+  message,
+  onRetry,
+  retryDisabled,
+}: {
+  message: AiAssistantMessage;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
+}) => (
+  <div
+    className="flex flex-col gap-6 rounded-xl border border-border-200 p-4"
+    role="alert"
+    data-testid="ai-assistant-answer-error"
+  >
+    <div className="flex flex-col gap-2">
+      <div className="flex items-center gap-2">
+        <WarningCircleIcon
+          size={24}
+          className="shrink-0 text-error-700"
+          aria-hidden
+          data-testid="ai-assistant-answer-error-icon"
+        />
+        <Text size="md" weight="bold" className="text-text-950">
+          Não foi possível gerar a resposta
+        </Text>
+      </div>
+      <Text size="md" className="text-text-950">
+        {message.content || AI_ASSISTANT_FAILED_MESSAGE}
+      </Text>
+    </div>
+    {onRetry && (
+      <Button
+        variant="outline"
+        size="small"
+        className="self-start"
+        iconLeft={<ArrowCounterClockwiseIcon size={16} aria-hidden />}
+        disabled={retryDisabled}
+        onClick={onRetry}
+      >
+        Tentar novamente
+      </Button>
+    )}
   </div>
 );
 
@@ -243,26 +306,23 @@ const Feedback = ({
 
 /**
  * One answer of the assistant: the AI strip, the markdown (tables included),
- * the plan draft, the sources and the rating. A failed answer shows only the
- * error; one without enough data, its notice.
+ * the plan draft, the sources and the rating. A failed answer, live or saved,
+ * shows only the error card; one without enough data, its notice.
  */
 export const AiAssistantAnswer = ({
   message,
   onRate,
   onOpenActionPlan,
+  onRetry,
+  retryDisabled,
 }: Readonly<AiAssistantAnswerProps>) => {
-  if (message.failed) {
+  if (isAiAssistantAnswerFailed(message)) {
     return (
-      <div
-        className="flex flex-col gap-3"
-        role="alert"
-        data-testid="ai-assistant-answer-error"
-      >
-        <StateNotice
-          title="Não foi possível gerar a resposta"
-          description={message.content}
-        />
-      </div>
+      <FailedAnswer
+        message={message}
+        onRetry={onRetry}
+        retryDisabled={retryDisabled}
+      />
     );
   }
 
@@ -270,10 +330,7 @@ export const AiAssistantAnswer = ({
     <div className="flex flex-col gap-6" data-testid="ai-assistant-answer">
       <AiGeneratedBanner />
       {message.insufficientData ? (
-        <StateNotice
-          title="Não encontrei dados suficientes"
-          description="Ainda não há resultados cadastrados. Tente alterar o período ou verificar se as informações já foram publicadas."
-        />
+        <InsufficientDataNotice />
       ) : (
         <ChatbotContentRenderer
           content={message.content}

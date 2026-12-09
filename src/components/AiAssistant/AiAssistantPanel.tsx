@@ -1,22 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import {
-  DotsThreeVerticalIcon,
-  ListIcon,
-  MagnifyingGlassIcon,
-  SparkleIcon,
-  TrashIcon,
-  XIcon,
-} from '@phosphor-icons/react';
+import { ListIcon, SparkleIcon, XIcon } from '@phosphor-icons/react';
 import { AlertDialog } from '../AlertDialog/AlertDialog';
 import Button from '../Button/Button';
 import IconButton from '../IconButton/IconButton';
-import Input from '../Input/Input';
+import Search from '../Search/Search';
 import Text from '../Text/Text';
-import DropdownMenu, {
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '../DropdownMenu/DropdownMenu';
 import ChatbotInput from '../Chatbot/ChatbotInput';
 import ChatbotConversationList from '../Chatbot/ChatbotConversationList';
 import { ActionPlanFormModal } from '../ActionPlans/ActionPlanFormModal';
@@ -267,39 +255,25 @@ export const AiAssistantPanel = ({
                 onDelete={setToDelete}
                 onStartNew={assistant.startNewConversation}
                 newConversationVariant="outline"
+                revealDeleteOnHover
                 listTitle="Conversas"
                 formatItemDate={(value) => formatAiAssistantDate(String(value))}
+                // The design system's search (AE-3401): its own clear button
+                // instead of the browser's, and no suggestions to drop down
                 searchSlot={
-                  <Input
-                    variant="rounded"
-                    type="search"
-                    iconRight={<MagnifyingGlassIcon aria-hidden />}
+                  <Search
+                    fullWidth
+                    options={[]}
+                    showDropdown={false}
                     placeholder="Buscar"
                     aria-label="Buscar conversas"
                     value={assistant.search}
                     onChange={(event) =>
                       assistant.setSearch(event.target.value)
                     }
+                    onClear={() => assistant.setSearch('')}
                   />
                 }
-                renderItemActions={(conversation) => (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger
-                      aria-label={`Opções da conversa ${conversation.title ?? ''}`.trim()}
-                      className="rounded-md p-1 text-text-700 hover:bg-background-100"
-                    >
-                      <DotsThreeVerticalIcon size={18} aria-hidden />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuItem
-                        iconLeft={<TrashIcon size={16} />}
-                        onClick={() => setToDelete(conversation.id)}
-                      >
-                        Apagar
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
                 footerSlot={usage && <AiAssistantUsageCard usage={usage} />}
               />
             </div>
@@ -332,6 +306,8 @@ export const AiAssistantPanel = ({
                           assistant.rate(message.id, feedback)
                         }
                         onOpenActionPlan={openPlan}
+                        onRetry={() => assistant.retry(message.id)}
+                        retryDisabled={blocked || isSending}
                       />
                     )
                   )}

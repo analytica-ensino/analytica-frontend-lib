@@ -31,7 +31,20 @@ export interface ChatbotConversationListProps {
   formatItemDate?: (value: Date | string) => string;
   /** Look of "Nova conversa"; solid by default */
   newConversationVariant?: 'solid' | 'outline';
+  /**
+   * The trash shows only while the row is hovered or has the focus, as the
+   * design system's "Menu button" draws it; on a touch screen, with no hover,
+   * it stays visible. Off by default (always visible).
+   */
+  revealDeleteOnHover?: boolean;
 }
+
+/**
+ * Hides the trash until the row is hovered or focused; a screen without hover
+ * (touch) keeps it, or it could never be reached there
+ */
+const REVEAL_ON_HOVER_CLASSES =
+  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100';
 
 /**
  * Format the conversation timestamp in pt-BR using the short day/month
@@ -67,6 +80,7 @@ export default function ChatbotConversationList({
   renderItemActions,
   formatItemDate = formatDate,
   newConversationVariant = 'solid',
+  revealDeleteOnHover = false,
 }: Readonly<ChatbotConversationListProps>) {
   return (
     <div
@@ -130,7 +144,9 @@ export default function ChatbotConversationList({
               <div
                 className={cn(
                   'group flex items-start gap-2 rounded-md px-2 py-2 transition-colors',
-                  isActive ? 'bg-primary-50' : 'hover:bg-background-100'
+                  isActive && 'bg-primary-50',
+                  // The "Menu button" marks the hover with the trash alone
+                  !isActive && !revealDeleteOnHover && 'hover:bg-background-100'
                 )}
               >
                 <Button
@@ -156,7 +172,10 @@ export default function ChatbotConversationList({
                     size="sm"
                     aria-label={`Excluir conversa ${c.title || ''}`.trim()}
                     onClick={() => onDelete(c.id)}
-                    icon={<TrashIcon size={14} />}
+                    icon={<TrashIcon size={revealDeleteOnHover ? 20 : 14} />}
+                    className={cn(
+                      revealDeleteOnHover && REVEAL_ON_HOVER_CLASSES
+                    )}
                   />
                 )}
               </div>
