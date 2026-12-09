@@ -112,4 +112,6 @@ export interface AiAssistantSendError {
   message: string;
   limit?: AiAssistantLimit;
   renewsAt?: string;
+  /** The conversation the refused attempt was saved in, when it started one */
+  conversationId?: string;
 }

@@ -346,6 +346,80 @@ describe('AiAssistantPanel (AE-3362)', () => {
     expect(screen.queryByText('Oi')).not.toBeInTheDocument();
   });
 
+  it('keeps the failed question when the retry hits the limit', async () => {
+    const failed = Object.assign(new Error('502'), {
+      response: { status: 502, data: { message: 'Instabilidade.' } },
+    });
+    const limited = Object.assign(new Error('429'), {
+      response: {
+        status: 429,
+        data: {
+          message: 'limite',
+          limit: 'INSTITUTION_TOKENS',
+          renewsAt: '2026-12-01T03:00:00.000Z',
+        },
+      },
+    });
+    const api = makeApi({
+      post: jest
+        .fn()
+        .mockRejectedValueOnce(failed)
+        .mockRejectedValueOnce(limited),
+    });
+    renderPanel(api);
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tentar novamente' })
+    );
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    await waitFor(() =>
+      expect(screen.getByLabelText('Mensagem para o assistente')).toBeDisabled()
+    );
+    expect(screen.getByText('Oi')).toBeInTheDocument();
+    expect(screen.getByTestId('ai-assistant-answer-error')).toHaveTextContent(
+      'Instabilidade.'
+    );
+  });
+
+  it('asks again in the conversation the failed first question was saved in', async () => {
+    const error = Object.assign(new Error('502'), {
+      response: {
+        status: 502,
+        data: { message: 'Instabilidade.', conversationId: 'c-saved' },
+      },
+    });
+    const api = makeApi();
+    const answered = api.post.getMockImplementation();
+    api.post
+      .mockRejectedValueOnce(error)
+      .mockImplementationOnce(answered as never);
+    renderPanel(api);
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tentar novamente' })
+    );
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenNthCalledWith(1, '/ai-assistant/messages', {
+      question: 'Oi',
+    });
+    expect(api.post).toHaveBeenLastCalledWith('/ai-assistant/messages', {
+      question: 'Oi',
+      conversationId: 'c-saved',
+    });
+  });
+
   it('shows the server timeout as the instability, not its own words', async () => {
     const error = Object.assign(new Error('503'), {
       response: {

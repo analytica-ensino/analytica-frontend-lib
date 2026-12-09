@@ -159,8 +159,13 @@ export const AiAssistantProvider = ({
     setMessages([]);
   }, []);
 
-  const send = useCallback(
-    async (question: string) => {
+  /**
+   * Ask a question. `restore` is what the pending question stands for (the
+   * failed pair a retry took off the screen): it comes back when the question
+   * is refused by a limit, so the person keeps what they tried to send.
+   */
+  const submit = useCallback(
+    async (question: string, restore: AiAssistantMessage[] = []) => {
       const text = question.trim();
       if (!text || isSending) return;
       const pending: AiAssistantMessage = {
@@ -194,9 +199,14 @@ export const AiAssistantProvider = ({
         if (showHistory) refreshConversations(search);
       } catch (error) {
         const refusal = toAiAssistantSendError(error);
+        // The backend saves the attempt before refusing it; the next question
+        // (a retry included) goes to that conversation, not to a new one
+        if (refusal.conversationId) setConversationId(refusal.conversationId);
         if (refusal.kind === 'limit') {
           setMessages((current) =>
-            current.filter((message) => message.id !== pending.id)
+            current.flatMap((message) =>
+              message.id === pending.id ? restore : [message]
+            )
           );
           setLimitError(refusal);
           return;
@@ -219,6 +229,8 @@ export const AiAssistantProvider = ({
     [conversationId, isSending, refreshConversations, search, showHistory]
   );
 
+  const send = useCallback((question: string) => submit(question), [submit]);
+
   const retry = useCallback(
     async (answerId: string) => {
       const index = messages.findIndex((m) => m.id === answerId);
@@ -232,9 +244,9 @@ export const AiAssistantProvider = ({
       // reopened conversation still lists the failed pair: the backend keeps it
       const dropped = new Set([answerId, question.id]);
       setMessages((current) => current.filter((m) => !dropped.has(m.id)));
-      await send(question.content);
+      await submit(question.content, [question, messages[index]]);
     },
-    [isSending, messages, send]
+    [isSending, messages, submit]
   );
 
   const rate = useCallback(
