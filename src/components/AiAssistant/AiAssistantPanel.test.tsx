@@ -387,6 +387,94 @@ describe('AiAssistantPanel (AE-3362)', () => {
     );
   });
 
+  describe('an answer that arrives after another conversation was opened', () => {
+    const failedIn = (conversationId: string) =>
+      Object.assign(new Error('502'), {
+        response: {
+          status: 502,
+          data: { message: 'Instabilidade.', conversationId },
+        },
+      });
+
+    /** Asks in a new conversation, holds the retry and opens "Conversa antiga" */
+    const retryThenOpenOther = async (api: ReturnType<typeof makeApi>) => {
+      let settle: (outcome: {
+        error?: unknown;
+        value?: unknown;
+      }) => void = () => {};
+      const held = new Promise((resolve, reject) => {
+        settle = ({ error, value }) => (error ? reject(error) : resolve(value));
+      });
+      api.post
+        .mockRejectedValueOnce(failedIn('c-a'))
+        .mockImplementationOnce(() => held as never);
+      renderPanel(api);
+      await open();
+      await userEvent.type(
+        screen.getByLabelText('Mensagem para o assistente'),
+        'Oi{enter}'
+      );
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Tentar novamente' })
+      );
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+
+      await userEvent.click(screen.getByLabelText('Mostrar histórico'));
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      await userEvent.click(await screen.findByText('Conversa antiga'));
+      expect(await screen.findByText('Pergunta antiga')).toBeInTheDocument();
+      return settle;
+    };
+
+    beforeEach(() => {
+      jest.useFakeTimers({ advanceTimers: true });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('keeps a late failure out of the open conversation and its next question', async () => {
+      const api = makeApi();
+      const answered = api.post.getMockImplementation();
+      const settle = await retryThenOpenOther(api);
+
+      await act(async () => settle({ error: failedIn('c-a') }));
+
+      expect(
+        screen.queryByText('Não foi possível gerar a resposta')
+      ).not.toBeInTheDocument();
+      api.post.mockImplementationOnce(answered as never);
+      await userEvent.type(
+        screen.getByLabelText('Mensagem para o assistente'),
+        'E agora?{enter}'
+      );
+      await waitFor(() => expect(api.post).toHaveBeenCalledTimes(3));
+      expect(api.post).toHaveBeenLastCalledWith('/ai-assistant/messages', {
+        question: 'E agora?',
+        conversationId: 'c-9',
+      });
+    });
+
+    it('keeps a late answer out of the open conversation, still counting it', async () => {
+      const api = makeApi();
+      const answered = api.post.getMockImplementation() as () => Promise<{
+        data: { data: object };
+      }>;
+      const settle = await retryThenOpenOther(api);
+
+      await act(async () => settle({ value: await answered() }));
+
+      expect(screen.queryByText('Como vai?')).not.toBeInTheDocument();
+      expect(screen.getByText('Pergunta antiga')).toBeInTheDocument();
+      expect(screen.getByTestId('ai-assistant-usage-card')).toHaveTextContent(
+        'Resta 1 pergunta neste mês.'
+      );
+    });
+  });
+
   it('asks again in the conversation the failed first question was saved in', async () => {
     const error = Object.assign(new Error('502'), {
       response: {

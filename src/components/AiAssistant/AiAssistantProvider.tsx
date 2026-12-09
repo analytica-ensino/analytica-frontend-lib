@@ -101,6 +101,9 @@ export const AiAssistantProvider = ({
   const [search, setSearch] = useState('');
   const apiRef = useRef(apiClient);
   apiRef.current = apiClient;
+  // Changes whenever another conversation takes the screen, so an answer that
+  // arrives late lands nowhere instead of in the conversation now open
+  const viewRef = useRef(0);
 
   const refreshUsage = useCallback(async () => {
     try {
@@ -137,6 +140,7 @@ export const AiAssistantProvider = ({
   }, [isOpen, showHistory, search, refreshConversations]);
 
   const openConversation = useCallback(async (id: string) => {
+    viewRef.current += 1;
     setIsOpen(true);
     setConversationId(id);
     setMessages([]);
@@ -155,6 +159,7 @@ export const AiAssistantProvider = ({
   }, [initialConversationId, openConversation]);
 
   const startNewConversation = useCallback(() => {
+    viewRef.current += 1;
     setConversationId(null);
     setMessages([]);
   }, []);
@@ -180,6 +185,7 @@ export const AiAssistantProvider = ({
         insufficientData: false,
         actionPlanId: null,
       };
+      const view = viewRef.current;
       setMessages((current) => [...current, pending]);
       setIsSending(true);
       try {
@@ -188,17 +194,23 @@ export const AiAssistantProvider = ({
           text,
           conversationId
         );
+        setUsage(exchange.usage);
+        setLimitError(null);
+        if (showHistory) refreshConversations(search);
+        // The person left for another conversation: the answer stays saved
+        // in its own, and only the month's usage is news here
+        if (view !== viewRef.current) return;
         setConversationId(exchange.conversationId);
         setMessages((current) => [
           ...current.filter((message) => message.id !== pending.id),
           exchange.question,
           exchange.answer,
         ]);
-        setUsage(exchange.usage);
-        setLimitError(null);
-        if (showHistory) refreshConversations(search);
       } catch (error) {
         const refusal = toAiAssistantSendError(error);
+        // A monthly limit holds whatever conversation is open
+        if (refusal.kind === 'limit') setLimitError(refusal);
+        if (view !== viewRef.current) return;
         // The backend saves the attempt before refusing it; the next question
         // (a retry included) goes to that conversation, not to a new one
         if (refusal.conversationId) setConversationId(refusal.conversationId);
@@ -208,7 +220,6 @@ export const AiAssistantProvider = ({
               message.id === pending.id ? restore : [message]
             )
           );
-          setLimitError(refusal);
           return;
         }
         setMessages((current) => [
