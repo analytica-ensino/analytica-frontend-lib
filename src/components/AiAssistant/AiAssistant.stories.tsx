@@ -1,8 +1,14 @@
 import type { Story } from '@ladle/react';
 import { useMemo } from 'react';
 import type { BaseApiClient } from '../../types/api';
-import type { AiAssistantUsage } from '../../types/aiAssistant';
+import {
+  AI_ASSISTANT_MESSAGE_STATUS,
+  AI_ASSISTANT_ROLE,
+  type AiAssistantMessage,
+  type AiAssistantUsage,
+} from '../../types/aiAssistant';
 import { AiAssistantProvider } from './AiAssistantProvider';
+import { AiAssistantAnswer } from './AiAssistantAnswer';
 import { AiAssistantButton, AiAssistantPanel } from './AiAssistantPanel';
 import { AiAssistantUsageCard } from './AiAssistantParts';
 
@@ -217,5 +223,29 @@ export const CardUsoMensal: Story = () => (
     <AiAssistantUsageCard usage={usageOf(80)} />
     <AiAssistantUsageCard usage={usageOf(97)} />
     <AiAssistantUsageCard usage={usageOf(100)} />
+  </div>
+);
+
+const PLAN_ANSWER: AiAssistantMessage = {
+  id: 'a-plan',
+  role: AI_ASSISTANT_ROLE.ASSISTANT,
+  content: ANSWER.content,
+  createdAt: '2026-12-08T12:00:00.000Z',
+  status: AI_ASSISTANT_MESSAGE_STATUS.OK,
+  feedback: null,
+  sources: ANSWER.sources,
+  actionPlanDraft: ANSWER.actionPlanDraft,
+  insufficientData: false,
+  actionPlanId: null,
+};
+
+/** The "Sugestão de plano de ação" card (AE-3400): to create, then to edit once created */
+export const CardPlanoDeAcao: Story = () => (
+  <div className="flex max-w-[715px] flex-col gap-10 bg-background p-2">
+    <AiAssistantAnswer message={PLAN_ANSWER} onOpenActionPlan={() => {}} />
+    <AiAssistantAnswer
+      message={{ ...PLAN_ANSWER, id: 'a-plan-created', actionPlanId: 'p-1' }}
+      onOpenActionPlan={() => {}}
+    />
   </div>
 );
