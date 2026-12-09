@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { useModules } from './useModules';
 import { useModulesStore, type ModulesState } from '../store/modulesStore';
+import type { AiAssistantConfig } from '../types/modulesConfig';
 
 // Mock the modulesStore (must also provide DEFAULT_SIMULATIONS and DEFAULT_PERFORMANCE_GRAPHS,
 // which useModules imports as defensive fallbacks for nested configs).
@@ -1175,6 +1176,7 @@ describe('useModules', () => {
       const { result } = renderHook(() => useModules());
 
       expect(result.current.hasAiAssistant).toBe(false);
+      expect(result.current.hasAiActivityCreation).toBe(false);
       expect(result.current.aiAssistantMonthlyQuestions).toBe(100);
       expect(result.current.aiAssistantMonthlyTokens).toBeNull();
     });
@@ -1183,7 +1185,11 @@ describe('useModules', () => {
       mockUseModulesStore.mockReturnValue({
         modules: {
           ...defaultModules,
-          aiAssistant: { enabled: true, monthlyQuestionsPerUser: 30 },
+          aiAssistant: {
+            enabled: true,
+            monthlyQuestionsPerUser: 30,
+            activityCreation: false,
+          },
           aiAssistantMonthlyTokens: 500000,
         },
         loading: false,
@@ -1216,6 +1222,7 @@ describe('useModules', () => {
           aiAssistant: {
             enabled: 'true' as unknown as boolean,
             monthlyQuestionsPerUser: 0,
+            activityCreation: true,
           },
           aiAssistantMonthlyTokens: '500000' as unknown as number,
         },
@@ -1225,8 +1232,64 @@ describe('useModules', () => {
       const { result } = renderHook(() => useModules());
 
       expect(result.current.hasAiAssistant).toBe(false);
+      expect(result.current.hasAiActivityCreation).toBe(false);
       expect(result.current.aiAssistantMonthlyQuestions).toBe(100);
       expect(result.current.aiAssistantMonthlyTokens).toBeNull();
+    });
+
+    it('opens the "Criar atividade" assistant when the profile has it and the assistant is on (AE-3406)', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: {
+          ...defaultModules,
+          aiAssistant: {
+            enabled: true,
+            monthlyQuestionsPerUser: 100,
+            activityCreation: true,
+          },
+        },
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasAiAssistant).toBe(true);
+      expect(result.current.hasAiActivityCreation).toBe(true);
+    });
+
+    it('keeps the "Criar atividade" assistant off when the assistant itself is off', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: {
+          ...defaultModules,
+          aiAssistant: {
+            enabled: false,
+            monthlyQuestionsPerUser: 100,
+            activityCreation: true,
+          },
+        },
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasAiActivityCreation).toBe(false);
+    });
+
+    it('keeps the "Criar atividade" assistant off when a persisted block lacks the key', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: {
+          ...defaultModules,
+          aiAssistant: {
+            enabled: true,
+            monthlyQuestionsPerUser: 100,
+          } as AiAssistantConfig,
+        },
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasAiAssistant).toBe(true);
+      expect(result.current.hasAiActivityCreation).toBe(false);
     });
   });
 

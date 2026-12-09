@@ -80,6 +80,11 @@ export interface UseModulesReturn {
   // only). Off by default. The server checks the flag and the limits on every
   // assistant route; these are for the screens.
   hasAiAssistant: boolean;
+  /**
+   * Whether the assistant also opens in "Criar atividade" (AE-3406). Never
+   * true without `hasAiAssistant`. Off by default.
+   */
+  hasAiActivityCreation: boolean;
   /** Questions each person may ask the assistant a month (default 100). */
   aiAssistantMonthlyQuestions: number;
   /** Tokens the institution may spend a month; null means no cap. */
@@ -232,6 +237,8 @@ export const useModules = (): UseModulesReturn => {
     // as the default (questions) or as no cap (tokens) — mirrors
     // `resolveAiAssistantSettings` on the backend.
     hasAiAssistant: aiAssistant.enabled === true,
+    hasAiActivityCreation:
+      aiAssistant.enabled === true && aiAssistant.activityCreation === true,
     aiAssistantMonthlyQuestions: isPositiveInteger(
       aiAssistant.monthlyQuestionsPerUser
     )
