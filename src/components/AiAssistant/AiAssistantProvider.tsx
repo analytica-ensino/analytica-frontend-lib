@@ -50,6 +50,8 @@ export interface AiAssistantContextValue {
   startNewConversation: () => void;
   openConversation: (conversationId: string) => Promise<void>;
   send: (question: string) => Promise<void>;
+  /** Asks again the question of an answer that failed, in its place */
+  retry: (answerId: string) => Promise<void>;
   rate: (
     messageId: string,
     feedback: AiAssistantFeedback | null
@@ -217,6 +219,24 @@ export const AiAssistantProvider = ({
     [conversationId, isSending, refreshConversations, search, showHistory]
   );
 
+  const retry = useCallback(
+    async (answerId: string) => {
+      const index = messages.findIndex((m) => m.id === answerId);
+      const question = messages
+        .slice(0, Math.max(index, 0))
+        .reverse()
+        .find((m) => m.role === AI_ASSISTANT_ROLE.USER);
+      if (index < 0 || !question || isSending) return;
+      // The failed pair leaves the screen and the question comes back at the
+      // end, so the conversation reads as one question and its answer. A
+      // reopened conversation still lists the failed pair: the backend keeps it
+      const dropped = new Set([answerId, question.id]);
+      setMessages((current) => current.filter((m) => !dropped.has(m.id)));
+      await send(question.content);
+    },
+    [isSending, messages, send]
+  );
+
   const rate = useCallback(
     async (messageId: string, feedback: AiAssistantFeedback | null) => {
       const previous =
@@ -284,6 +304,7 @@ export const AiAssistantProvider = ({
       startNewConversation,
       openConversation,
       send,
+      retry,
       rate,
       deleteConversation,
       setSearch,
@@ -305,6 +326,7 @@ export const AiAssistantProvider = ({
       startNewConversation,
       openConversation,
       send,
+      retry,
       rate,
       deleteConversation,
       markPlanCreated,

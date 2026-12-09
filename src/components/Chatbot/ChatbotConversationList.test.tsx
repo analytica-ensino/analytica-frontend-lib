@@ -92,3 +92,42 @@ describe('ChatbotConversationList', () => {
     expect(props.onStartNew).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('ChatbotConversationList revealDeleteOnHover (AE-3402)', () => {
+  const trash = () =>
+    screen.getByRole('button', {
+      name: 'Excluir conversa Como resolver frações',
+    });
+
+  it('keeps the trash visible by default', () => {
+    renderList();
+    expect(trash()).not.toHaveClass('opacity-0');
+  });
+
+  it('shows the trash on hover or focus, and always without hover', () => {
+    renderList({ revealDeleteOnHover: true });
+    expect(trash()).toHaveClass(
+      'opacity-0',
+      'group-hover:opacity-100',
+      'group-focus-within:opacity-100',
+      '[@media(hover:none)]:opacity-100'
+    );
+  });
+
+  it('marks the hover with the trash alone, and the open conversation still', () => {
+    renderList({ revealDeleteOnHover: true, activeConversationId: 'c-2' });
+    const row = (name: string) =>
+      screen.getByText(name).closest('.group') as HTMLElement;
+
+    expect(row('Como resolver frações')).not.toHaveClass(
+      'hover:bg-background-100'
+    );
+    expect(row('Conversa sem título')).toHaveClass('bg-primary-50');
+  });
+
+  it('still deletes from the hidden trash, which keyboard focus reaches', async () => {
+    const props = renderList({ revealDeleteOnHover: true });
+    await userEvent.click(trash());
+    expect(props.onDelete).toHaveBeenCalledWith('c-1');
+  });
+});

@@ -314,6 +314,85 @@ describe('AiAssistantPanel (AE-3362)', () => {
     expect(screen.queryByLabelText('Resposta útil')).toBeNull();
   });
 
+  it('asks again with "Tentar novamente", in place of the failed answer (AE-3398)', async () => {
+    const error = Object.assign(new Error('502'), {
+      response: { status: 502, data: { message: 'Instabilidade.' } },
+    });
+    const api = makeApi();
+    const answered = api.post.getMockImplementation();
+    api.post
+      .mockRejectedValueOnce(error)
+      .mockImplementationOnce(answered as never);
+    renderPanel(api);
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Tentar novamente' })
+    );
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenLastCalledWith('/ai-assistant/messages', {
+      question: 'Oi',
+    });
+    expect(await screen.findByText('Como vai?')).toBeInTheDocument();
+    expect(
+      screen.queryByText('Não foi possível gerar a resposta')
+    ).not.toBeInTheDocument();
+    // The failed question left with its answer: the one asked again replaced it
+    expect(screen.queryByText('Oi')).not.toBeInTheDocument();
+  });
+
+  it('shows the server timeout as the instability, not its own words', async () => {
+    const error = Object.assign(new Error('503'), {
+      response: {
+        status: 503,
+        data: {
+          message:
+            "Request timed out after 55000 ms on route '/ai-assistant/messages'",
+        },
+      },
+    });
+    renderPanel(makeApi({ post: jest.fn().mockRejectedValue(error) }));
+    await open();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Oi{enter}'
+    );
+
+    expect(
+      await screen.findByText(
+        'Houve uma instabilidade ao consultar os relatórios. Nenhuma pergunta foi descontada.'
+      )
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Request timed out/)).toBeNull();
+  });
+
+  it('searches with the design system field and clears it with its own button (AE-3401)', async () => {
+    jest.useFakeTimers({ advanceTimers: true });
+    const api = renderPanel();
+    await open();
+    await userEvent.click(screen.getByLabelText('Mostrar histórico'));
+
+    const field = screen.getByRole('searchbox', { name: 'Buscar conversas' });
+    // type="search" is what drew the browser's own "×"
+    expect(field).toHaveAttribute('type', 'text');
+    await userEvent.type(field, 'antiga');
+    await userEvent.click(screen.getByRole('button', { name: 'Limpar busca' }));
+    await act(async () => {
+      jest.advanceTimersByTime(400);
+    });
+
+    expect(field).toHaveValue('');
+    expect(api.get).toHaveBeenLastCalledWith('/ai-assistant/conversations', {
+      params: { page: 1, limit: 50 },
+    });
+    jest.useRealTimers();
+  });
+
   it('lists, searches, reopens and deletes conversations from the history', async () => {
     jest.useFakeTimers({ advanceTimers: true });
     const api = renderPanel();
@@ -343,10 +422,11 @@ describe('AiAssistantPanel (AE-3362)', () => {
       'true'
     );
 
+    // The trash of the row (AE-3402), no "⋮" menu in between
+    expect(screen.queryByLabelText(/Opções da conversa/)).toBeNull();
     await userEvent.click(
-      screen.getByLabelText('Opções da conversa Conversa antiga')
+      screen.getByRole('button', { name: 'Excluir conversa Conversa antiga' })
     );
-    await userEvent.click(await screen.findByText('Apagar'));
     await userEvent.click(
       within(
         (await screen.findByText('Apagar conversa?')).closest(
