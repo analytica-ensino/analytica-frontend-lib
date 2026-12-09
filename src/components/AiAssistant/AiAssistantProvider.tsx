@@ -165,6 +165,8 @@ export const AiAssistantProvider = ({
     viewRef.current += 1;
     setConversationId(null);
     setMessages([]);
+    // A load still on its way no longer ends the spinner: this does
+    setIsLoadingConversation(false);
   }, []);
 
   /**

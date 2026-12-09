@@ -475,68 +475,99 @@ describe('AiAssistantPanel (AE-3362)', () => {
     });
   });
 
-  it('shows the conversation opened last, even when the one before loads later', async () => {
-    jest.useFakeTimers({ advanceTimers: true });
-    let release: () => void = () => {};
-    const slow = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    const api = makeApi();
-    const fallback = api.get.getMockImplementation() as (
-      url: string
-    ) => Promise<unknown>;
-    const messagesOf = (id: string, content: string) => ({
-      data: {
+  describe('a conversation that loads after leaving it', () => {
+    /** "Lenta" loads only on `release()`; "Rápida" at once */
+    const renderWithSlowConversation = async () => {
+      let release: () => void = () => {};
+      const slow = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const api = makeApi();
+      const fallback = api.get.getMockImplementation() as (
+        url: string
+      ) => Promise<unknown>;
+      const messagesOf = (id: string, content: string) => ({
         data: {
-          messages: [
-            {
-              id: `q-${id}`,
-              role: 'user',
-              content,
-              createdAt: '2025-05-05T12:35:00Z',
-            },
-          ],
-        },
-      },
-    });
-    const get = async (url: string) => {
-      if (url === '/ai-assistant/conversations') {
-        return {
           data: {
-            data: {
-              conversations: [
-                { id: 'c-slow', title: 'Lenta', lastMessageAt: null },
-                { id: 'c-fast', title: 'Rápida', lastMessageAt: null },
-              ],
-            },
+            messages: [
+              {
+                id: `q-${id}`,
+                role: 'user',
+                content,
+                createdAt: '2025-05-05T12:35:00Z',
+              },
+            ],
           },
-        };
-      }
-      if (url === '/ai-assistant/conversations/c-slow') {
-        await slow;
-        return messagesOf('slow', 'Pergunta da lenta');
-      }
-      if (url === '/ai-assistant/conversations/c-fast') {
-        return messagesOf('fast', 'Pergunta da rápida');
-      }
-      return fallback(url);
+        },
+      });
+      const get = async (url: string) => {
+        if (url === '/ai-assistant/conversations') {
+          return {
+            data: {
+              data: {
+                conversations: [
+                  { id: 'c-slow', title: 'Lenta', lastMessageAt: null },
+                  { id: 'c-fast', title: 'Rápida', lastMessageAt: null },
+                ],
+              },
+            },
+          };
+        }
+        if (url === '/ai-assistant/conversations/c-slow') {
+          await slow;
+          return messagesOf('slow', 'Pergunta da lenta');
+        }
+        if (url === '/ai-assistant/conversations/c-fast') {
+          return messagesOf('fast', 'Pergunta da rápida');
+        }
+        return fallback(url);
+      };
+      api.get.mockImplementation(get as never);
+      renderPanel(api);
+      await open();
+      await userEvent.click(screen.getByLabelText('Mostrar histórico'));
+      await act(async () => {
+        jest.advanceTimersByTime(400);
+      });
+      await userEvent.click(await screen.findByText('Lenta'));
+      return release;
     };
-    api.get.mockImplementation(get as never);
-    renderPanel(api);
-    await open();
-    await userEvent.click(screen.getByLabelText('Mostrar histórico'));
-    await act(async () => {
-      jest.advanceTimersByTime(400);
+
+    beforeEach(() => {
+      jest.useFakeTimers({ advanceTimers: true });
     });
 
-    await userEvent.click(await screen.findByText('Lenta'));
-    await userEvent.click(screen.getByText('Rápida'));
-    expect(await screen.findByText('Pergunta da rápida')).toBeInTheDocument();
-    await act(async () => release());
+    afterEach(() => {
+      jest.useRealTimers();
+    });
 
-    expect(screen.getByText('Pergunta da rápida')).toBeInTheDocument();
-    expect(screen.queryByText('Pergunta da lenta')).not.toBeInTheDocument();
-    jest.useRealTimers();
+    it('shows the conversation opened last, even when the one before loads later', async () => {
+      const release = await renderWithSlowConversation();
+
+      await userEvent.click(screen.getByText('Rápida'));
+      expect(await screen.findByText('Pergunta da rápida')).toBeInTheDocument();
+      await act(async () => release());
+
+      expect(screen.getByText('Pergunta da rápida')).toBeInTheDocument();
+      expect(screen.queryByText('Pergunta da lenta')).not.toBeInTheDocument();
+    });
+
+    it('welcomes a new conversation started before the load ends', async () => {
+      const release = await renderWithSlowConversation();
+
+      await userEvent.click(
+        screen.getByRole('button', { name: /Nova conversa/ })
+      );
+      expect(
+        await screen.findByText('Olá, Ana! Como posso ajudar?')
+      ).toBeInTheDocument();
+      await act(async () => release());
+
+      expect(
+        screen.getByText('Olá, Ana! Como posso ajudar?')
+      ).toBeInTheDocument();
+      expect(screen.queryByText('Pergunta da lenta')).not.toBeInTheDocument();
+    });
   });
 
   it('asks again in the conversation the failed first question was saved in', async () => {
