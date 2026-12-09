@@ -141,16 +141,19 @@ export const AiAssistantProvider = ({
 
   const openConversation = useCallback(async (id: string) => {
     viewRef.current += 1;
+    const view = viewRef.current;
     setIsOpen(true);
     setConversationId(id);
     setMessages([]);
     setIsLoadingConversation(true);
     try {
-      setMessages(await getAiAssistantConversation(apiRef.current, id));
+      const loaded = await getAiAssistantConversation(apiRef.current, id);
+      if (view === viewRef.current) setMessages(loaded);
     } catch {
-      setConversationId(null);
+      if (view === viewRef.current) setConversationId(null);
     } finally {
-      setIsLoadingConversation(false);
+      // Another conversation opened meanwhile: its own load ends the spinner
+      if (view === viewRef.current) setIsLoadingConversation(false);
     }
   }, []);
 
