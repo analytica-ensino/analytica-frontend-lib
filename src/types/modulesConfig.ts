@@ -37,9 +37,10 @@ export interface AiAssistantConfig {
   monthlyQuestionsPerUser: number;
   /**
    * Whether the assistant also opens in "Criar atividade" (AE-3406). Only
-   * counts with `enabled`; off by default (opt-in per profile)
+   * counts with `enabled`; off by default (opt-in per profile). Optional so a
+   * configuration written before the key still compiles: missing reads as off
    */
-  activityCreation: boolean;
+  activityCreation?: boolean;
 }
 
 /**

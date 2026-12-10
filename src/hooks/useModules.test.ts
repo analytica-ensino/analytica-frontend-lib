@@ -1185,11 +1185,7 @@ describe('useModules', () => {
       mockUseModulesStore.mockReturnValue({
         modules: {
           ...defaultModules,
-          aiAssistant: {
-            enabled: true,
-            monthlyQuestionsPerUser: 30,
-            activityCreation: false,
-          },
+          aiAssistant: { enabled: true, monthlyQuestionsPerUser: 30 },
           aiAssistantMonthlyTokens: 500000,
         },
         loading: false,
@@ -1274,15 +1270,15 @@ describe('useModules', () => {
       expect(result.current.hasAiActivityCreation).toBe(false);
     });
 
-    it('keeps the "Criar atividade" assistant off when a persisted block lacks the key', () => {
+    it('keeps the "Criar atividade" assistant off when a configuration lacks the key', () => {
+      // Typed and without a cast on purpose: a configuration from before the
+      // key has to keep compiling against the public type
+      const legacyAiAssistant: AiAssistantConfig = {
+        enabled: true,
+        monthlyQuestionsPerUser: 100,
+      };
       mockUseModulesStore.mockReturnValue({
-        modules: {
-          ...defaultModules,
-          aiAssistant: {
-            enabled: true,
-            monthlyQuestionsPerUser: 100,
-          } as AiAssistantConfig,
-        },
+        modules: { ...defaultModules, aiAssistant: legacyAiAssistant },
         loading: false,
       });
 
