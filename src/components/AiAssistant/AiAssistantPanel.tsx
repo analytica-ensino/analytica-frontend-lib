@@ -374,13 +374,9 @@ export const AiAssistantButton = ({
   if (!assistant || assistant.isOpen) return null;
   return (
     <Button
-      variant="solid"
-      action="primary"
+      variant="solid-light"
       size="medium"
-      className={cn(
-        'border-primary-700 bg-primary-700 text-white hover:border-primary-800 hover:bg-primary-800 focus-visible:bg-primary-700 active:border-primary-900 active:bg-primary-900',
-        className
-      )}
+      className={className}
       iconLeft={<SparkleIcon size={18} aria-hidden />}
       onClick={assistant.open}
     >

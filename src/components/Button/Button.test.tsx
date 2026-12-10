@@ -79,6 +79,18 @@ describe('Button', () => {
       expect(button).toHaveClass('border-error-300');
     });
 
+    it('applies the solid-light variant classes whatever the action', () => {
+      render(
+        <Button variant="solid-light" action="negative">
+          Test
+        </Button>
+      );
+      const button = screen.getByRole('button');
+      expect(button).toHaveClass('bg-primary-500');
+      expect(button).toHaveClass('border-primary-500');
+      expect(button).not.toHaveClass('bg-error-500');
+    });
+
     it('applies link variant with primary action classes', () => {
       render(
         <Button variant="link" action="primary">

@@ -125,6 +125,17 @@ export const Link: Story = () => (
     ))}
   </div>
 );
+/** Solid in `primary-500` (the buttons that open the AI assistant) */
+export const SolidLight: Story = () => (
+  <div className="flex flex-row gap-4">
+    <Button variant="solid-light" iconLeft={<PlusIcon size={18} />}>
+      Criar plano com IA
+    </Button>
+    <Button variant="solid-light" disabled>
+      Desabilitado
+    </Button>
+  </div>
+);
 export const IconLeft: Story = () => (
   <div className="flex flex-row gap-4">
     {variants.map((variant) => (

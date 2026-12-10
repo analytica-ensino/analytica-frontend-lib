@@ -146,9 +146,10 @@ describe('AiAssistantPanel (AE-3362)', () => {
     ).toBeInTheDocument();
 
     await userEvent.click(screen.getByLabelText('Fechar assistente'));
-    expect(
-      screen.getByRole('button', { name: 'Assistente' })
-    ).toBeInTheDocument();
+    // Same colors as "Criar plano com IA" (`primary-500`)
+    expect(screen.getByRole('button', { name: 'Assistente' })).toHaveClass(
+      'bg-primary-500'
+    );
   });
 
   it('asks a suggestion and shows the answer with its strip, sources, rating and near-limit alert', async () => {
