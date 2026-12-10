@@ -310,6 +310,7 @@ export const ActionPlanList = ({
 
   const createButton = onCreateWithAssistant ? (
     <Button
+      variant="solid-light"
       size="medium"
       iconLeft={<SparkleIcon size={18} weight="fill" />}
       onClick={onCreateWithAssistant}

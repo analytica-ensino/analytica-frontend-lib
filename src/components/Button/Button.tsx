@@ -38,6 +38,14 @@ const VARIANT_ACTION_CLASSES = {
 } as const;
 
 /**
+ * The `solid-light` variant: a solid in `primary-500`, lighter than the
+ * solid's `primary-950`. Used by the buttons that open the AI assistant
+ * ("Assistente", "Criar plano com IA"). It has one look, so it ignores `action`.
+ */
+const SOLID_LIGHT_VARIANT_CLASSES =
+  'bg-primary-500 text-text border border-primary-500 hover:bg-primary-600 hover:border-primary-600 focus-visible:outline-none focus-visible:bg-primary-500 focus-visible:ring-2 focus-visible:ring-offset-0 focus-visible:ring-indicator-info active:bg-primary-700 active:border-primary-700 disabled:opacity-40 disabled:cursor-not-allowed';
+
+/**
  * Lookup table for size classes
  */
 const SIZE_CLASSES = {
@@ -60,8 +68,11 @@ type ButtonProps = {
   iconRight?: ReactNode;
   /** Size of the button */
   size?: 'extra-small' | 'small' | 'medium' | 'large' | 'extra-large';
-  /** Visual variant of the button. Use 'raw' for no default styling */
-  variant?: 'solid' | 'outline' | 'link' | 'raw';
+  /**
+   * Visual variant of the button. Use 'raw' for no default styling,
+   * 'solid-light' for a solid in `primary-500` (ignores `action`)
+   */
+  variant?: 'solid' | 'solid-light' | 'outline' | 'link' | 'raw';
   /** Action type of the button */
   action?: 'primary' | 'secondary' | 'positive' | 'negative';
   /** Additional CSS classes to apply */
@@ -75,7 +86,7 @@ type ButtonProps = {
  *
  * @param children - The content to display inside the button
  * @param size - The size variant (extra-small, small, medium, large, extra-large)
- * @param variant - The visual style variant (solid, outline, link)
+ * @param variant - The visual style variant (solid, solid-light, outline, link)
  * @param action - The action type (primary, secondary, positive, negative)
  * @param className - Additional CSS classes
  * @param props - All other standard button HTML attributes
@@ -127,7 +138,10 @@ const Button = forwardRef<HTMLButtonElement, ButtonProps>(
 
     // Get classes from lookup tables
     const sizeClasses = SIZE_CLASSES[size];
-    const variantClasses = VARIANT_ACTION_CLASSES[variant][action];
+    const variantClasses =
+      variant === 'solid-light'
+        ? SOLID_LIGHT_VARIANT_CLASSES
+        : VARIANT_ACTION_CLASSES[variant][action];
 
     const baseClasses =
       'inline-flex items-center justify-center rounded-full cursor-pointer font-medium';

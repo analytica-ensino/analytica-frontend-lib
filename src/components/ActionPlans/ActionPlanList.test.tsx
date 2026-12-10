@@ -302,6 +302,8 @@ describe('ActionPlanList', () => {
     const buttons = screen.getAllByRole('button', {
       name: /Criar plano com IA/,
     });
+    // The header's is `primary-500`, as in the design.
+    expect(buttons[0]).toHaveClass('bg-primary-500');
     await userEvent.click(buttons[0]);
     expect(onCreateWithAssistant).toHaveBeenCalled();
   });
