@@ -151,18 +151,36 @@ describe('aiAssistant', () => {
     expect(DEFAULT_MODULES.aiAssistant).toEqual({
       enabled: false,
       monthlyQuestionsPerUser: 100,
+      activityCreation: false,
     });
     expect(DEFAULT_MODULES.aiAssistantMonthlyTokens).toBeNull();
     expect(mergeModulesConfig().aiAssistant).toEqual({
       enabled: false,
       monthlyQuestionsPerUser: 100,
+      activityCreation: false,
     });
   });
 
   it('keeps the default question limit when the stored row only turns it on', () => {
     expect(
       mergeModulesConfig({ aiAssistant: { enabled: true } }).aiAssistant
-    ).toEqual({ enabled: true, monthlyQuestionsPerUser: 100 });
+    ).toEqual({
+      enabled: true,
+      monthlyQuestionsPerUser: 100,
+      activityCreation: false,
+    });
+  });
+
+  it('reads the "Criar atividade" assistant from the stored row', () => {
+    expect(
+      mergeModulesConfig({
+        aiAssistant: { enabled: true, activityCreation: true },
+      }).aiAssistant
+    ).toEqual({
+      enabled: true,
+      monthlyQuestionsPerUser: 100,
+      activityCreation: true,
+    });
   });
 
   it('reads the token cap from the stored row', () => {

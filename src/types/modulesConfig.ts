@@ -35,6 +35,12 @@ export interface AiAssistantConfig {
   enabled: boolean;
   /** Questions each person may ask a month (São Paulo calendar) */
   monthlyQuestionsPerUser: number;
+  /**
+   * Whether the assistant also opens in "Criar atividade" (AE-3406). Only
+   * counts with `enabled`; off by default (opt-in per profile). Optional so a
+   * configuration written before the key still compiles: missing reads as off
+   */
+  activityCreation?: boolean;
 }
 
 /**
@@ -121,10 +127,12 @@ export const DEFAULT_AI_ASSISTANT_MONTHLY_QUESTIONS = 100;
 
 /**
  * Default AI assistant configuration - off, with the default question limit
+ * and without the "Criar atividade" assistant
  */
 export const DEFAULT_AI_ASSISTANT: AiAssistantConfig = {
   enabled: false,
   monthlyQuestionsPerUser: DEFAULT_AI_ASSISTANT_MONTHLY_QUESTIONS,
+  activityCreation: false,
 };
 
 /**
