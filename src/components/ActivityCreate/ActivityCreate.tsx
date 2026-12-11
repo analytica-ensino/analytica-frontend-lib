@@ -61,9 +61,10 @@ import { ActivityAssistantComposer } from './components/ActivityAssistantCompose
 import {
   ACTIVITY_ASSISTANT_WELCOME,
   ACTIVITY_PREVIEW_EMPTY_WITH_AI,
+  applyActivityProposal,
   buildActivityAssistantState,
+  getActivityAssistantBlockedReason,
   getQuestionSubjectIds,
-  replacePreviewQuestions,
 } from './activityAssistant.utils';
 import Menu, { MenuContent, MenuItem } from '../Menu/Menu';
 import { ArticleIcon } from '@phosphor-icons/react/dist/csr/Article';
@@ -1081,72 +1082,99 @@ const CreateActivity = ({
   );
 
   /**
-   * Puts what an answer proposes into the preview (AE-3410): added questions
-   * go the way of "Adicionar automaticamente", swapped ones keep their place.
-   * Nothing is sent to the students. The draft saves only with a subject in
-   * the filter, so one taken from the questions fills an empty filter.
+   * Puts what an answer proposes into the preview (AE-3410): swapped
+   * questions keep their place, added ones go the way of "Adicionar
+   * automaticamente". Nothing is sent to the students. The panel waits for
+   * it, and shows the answer with only what really entered the preview.
    */
   const handleAssistantAnswer = useCallback(
-    async (answer: AiAssistantMessage) => {
+    async (answer: AiAssistantMessage): Promise<AiAssistantMessage> => {
       const proposal = answer.activityProposal;
-      if (!proposal) return;
+      if (!proposal) return answer;
       const ids = [
         ...proposal.add,
         ...proposal.replace.map(({ inQuestionId }) => inQuestionId),
       ];
-      if (ids.length === 0) return;
+      if (ids.length === 0) return answer;
       const loaded = await fetchQuestionsByIds(ids);
-      if (loaded.length === 0) {
+      const incoming = new Map<string, PreviewQuestion>();
+      loaded.forEach((question) => {
+        try {
+          incoming.set(question.id, convertQuestionToPreview(question));
+        } catch {
+          // A question that cannot be shown stays out, as in handleAddQuestion
+        }
+      });
+      // The preview as it is now: the person may have changed it meanwhile
+      const { questions: next, applied } = applyActivityProposal(
+        assistantScreenRef.current.questions,
+        proposal,
+        incoming
+      );
+      const shown = { ...answer, activityProposal: applied };
+      const entered = new Set([
+        ...applied.add,
+        ...applied.replace.map(({ inQuestionId }) => inQuestionId),
+      ]);
+      if (entered.size === 0) {
         addToast({
           title: 'Não foi possível colocar as questões na atividade',
           description: 'Peça de novo ao assistente.',
           action: 'warning',
           position: 'top-right',
         });
-        return;
+        return shown;
       }
-      const byId = new Map(loaded.map((question) => [question.id, question]));
-      proposal.add.forEach((id) => {
-        const question = byId.get(id);
-        if (question) handleAddQuestion(question);
-      });
-      if (proposal.replace.length > 0) {
-        const incoming = new Map(
-          loaded.map((question) => [
-            question.id,
-            convertQuestionToPreview(question),
-          ])
-        );
-        setQuestions((current) =>
-          replacePreviewQuestions(current, proposal.replace, incoming)
-        );
-      }
-      if (!hasRequiredSubjectIds(appliedFilters?.subjectIds)) {
-        const subjectIds = getQuestionSubjectIds(loaded);
-        if (subjectIds.length > 0) {
-          setDraftFilters({
-            types: draftFilters?.types ?? [],
-            bankIds: draftFilters?.bankIds ?? [],
-            yearIds: draftFilters?.yearIds ?? [],
-            topicIds: draftFilters?.topicIds ?? [],
-            subtopicIds: draftFilters?.subtopicIds ?? [],
-            contentIds: draftFilters?.contentIds ?? [],
-            subjectIds,
-          });
-          applyFilters();
+      setQuestions(next);
+      // The draft only saves with a subject. The filters are read now, not
+      // before the search: what the person selected meanwhile stays, and a
+      // subject of theirs is never replaced, only applied
+      const filters = useQuestionFiltersStore.getState();
+      if (!hasRequiredSubjectIds(filters.appliedFilters?.subjectIds)) {
+        const draft = filters.draftFilters;
+        let subjectIds = draft?.subjectIds ?? [];
+        if (!hasRequiredSubjectIds(subjectIds)) {
+          subjectIds = getQuestionSubjectIds(
+            loaded.filter((question) => entered.has(question.id))
+          );
+          if (subjectIds.length > 0) {
+            filters.setDraftFilters({
+              types: [],
+              bankIds: [],
+              yearIds: [],
+              topicIds: [],
+              subtopicIds: [],
+              contentIds: [],
+              ...draft,
+              subjectIds,
+            });
+          }
         }
+        if (hasRequiredSubjectIds(subjectIds)) filters.applyFilters();
       }
       setSelectedView('preview');
+      return shown;
     },
-    [
-      fetchQuestionsByIds,
-      addToast,
-      handleAddQuestion,
-      appliedFilters,
-      draftFilters,
-      setDraftFilters,
-      applyFilters,
-    ]
+    [fetchQuestionsByIds, addToast]
+  );
+
+  /**
+   * The assistant takes no question over a preview or a filter past its
+   * limit: the person is told before sending, and nothing is trimmed
+   */
+  const assistantBlockedReason = useMemo(
+    () =>
+      hasAiActivityCreation
+        ? getActivityAssistantBlockedReason(
+            buildActivityAssistantState({
+              activityType: activityCategory,
+              draftId,
+              questions,
+              filters: draftFilters,
+            })
+          )
+        : null,
+    [hasAiActivityCreation, activityCategory, draftId, questions, draftFilters]
   );
 
   /**
@@ -1616,6 +1644,7 @@ const CreateActivity = ({
         getActivityState={getAssistantActivityState}
         onAnswer={handleAssistantAnswer}
         onOpenChange={setIsAssistantOpen}
+        blockedReason={assistantBlockedReason}
       >
         <div
           className={cn(

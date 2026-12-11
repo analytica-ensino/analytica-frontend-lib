@@ -2,14 +2,17 @@ import { QUESTION_TYPE } from '../Quiz/useQuizStore';
 import type { ActivityFiltersLabels } from '../../types/activityFilters';
 import type { Question } from '../../types/questions';
 import type { PreviewQuestion } from '../ActivityPreview/ActivityPreview';
+import type { AiAssistantActivityState } from '../../types/aiAssistant';
 import {
+  ACTIVITY_ASSISTANT_MAX_IDS,
   ACTIVITY_PROMPT_CHIP,
+  applyActivityProposal,
   buildActivityAssistantState,
   composeActivityPrompt,
+  getActivityAssistantBlockedReason,
   getActivityAssistantPlaceholder,
   getActivityPromptChips,
   getQuestionSubjectIds,
-  replacePreviewQuestions,
 } from './activityAssistant.utils';
 
 const labels = (
@@ -166,38 +169,125 @@ describe('activityAssistant.utils (AE-3409, AE-3410)', () => {
     });
   });
 
-  describe('replacePreviewQuestions', () => {
+  describe('applyActivityProposal', () => {
     const incoming = new Map([
       ['q-9', preview('q-9')],
       ['q-8', preview('q-8')],
+      ['q-7', preview('q-7')],
       ['q-1', preview('q-1')],
     ]);
+    const ids = (questions: PreviewQuestion[]) => questions.map((q) => q.id);
 
-    it('swaps each question in its place', () => {
-      expect(
-        replacePreviewQuestions(
-          [preview('q-1'), preview('q-2'), preview('q-3')],
-          [{ outQuestionId: 'q-3', inQuestionId: 'q-9' }],
-          incoming
-        ).map((q) => q.id)
-      ).toEqual(['q-1', 'q-2', 'q-9']);
+    it('swaps each question in its place and adds the rest at the end', () => {
+      const result = applyActivityProposal(
+        [preview('q-1'), preview('q-2'), preview('q-3')],
+        {
+          add: ['q-8', 'q-7'],
+          replace: [{ outQuestionId: 'q-3', inQuestionId: 'q-9' }],
+        },
+        incoming
+      );
+
+      expect(ids(result.questions)).toEqual([
+        'q-1',
+        'q-2',
+        'q-9',
+        'q-8',
+        'q-7',
+      ]);
+      expect(result.applied).toEqual({
+        add: ['q-8', 'q-7'],
+        replace: [{ outQuestionId: 'q-3', inQuestionId: 'q-9' }],
+      });
     });
 
-    it('skips a swap it cannot make', () => {
-      expect(
-        replacePreviewQuestions(
-          [preview('q-1'), preview('q-2')],
-          [
+    it('reports only what entered the preview', () => {
+      const result = applyActivityProposal(
+        [preview('q-1'), preview('q-2')],
+        {
+          // Not loaded, already in the preview, then a new one
+          add: ['q-5', 'q-1', 'q-7'],
+          replace: [
             // Already in the preview
             { outQuestionId: 'q-2', inQuestionId: 'q-1' },
             // Not loaded
-            { outQuestionId: 'q-2', inQuestionId: 'q-7' },
+            { outQuestionId: 'q-2', inQuestionId: 'q-6' },
             // Left the preview
-            { outQuestionId: 'q-5', inQuestionId: 'q-8' },
+            { outQuestionId: 'q-4', inQuestionId: 'q-8' },
           ],
-          incoming
-        ).map((q) => q.id)
-      ).toEqual(['q-1', 'q-2']);
+        },
+        incoming
+      );
+
+      expect(ids(result.questions)).toEqual(['q-1', 'q-2', 'q-7']);
+      expect(result.applied).toEqual({ add: ['q-7'], replace: [] });
+    });
+
+    it('reports nothing when no question could be loaded', () => {
+      const questions = [preview('q-1')];
+      const result = applyActivityProposal(
+        questions,
+        {
+          add: ['q-5'],
+          replace: [{ outQuestionId: 'q-1', inQuestionId: 'q-6' }],
+        },
+        new Map()
+      );
+
+      expect(result.questions).toBe(questions);
+      expect(result.applied).toEqual({ add: [], replace: [] });
+    });
+  });
+
+  describe('getActivityAssistantBlockedReason', () => {
+    const uuids = (count: number) =>
+      Array.from({ length: count }, (_, index) => `id-${index}`);
+    const state = (
+      overrides: Partial<AiAssistantActivityState> = {}
+    ): AiAssistantActivityState => ({
+      activityType: 'ATIVIDADE',
+      questionIds: [],
+      filters: {},
+      ...overrides,
+    });
+
+    it('lets the question go up to the limit', () => {
+      expect(
+        getActivityAssistantBlockedReason(
+          state({
+            questionIds: uuids(ACTIVITY_ASSISTANT_MAX_IDS),
+            filters: { contentId: uuids(ACTIVITY_ASSISTANT_MAX_IDS) },
+          })
+        )
+      ).toBeNull();
+    });
+
+    it('asks to remove the questions past the limit', () => {
+      expect(
+        getActivityAssistantBlockedReason(state({ questionIds: uuids(101) }))
+      ).toBe(
+        'A prévia tem 101 questões e o assistente trabalha com até 100. Remova 1 questão para continuar a conversa.'
+      );
+      expect(
+        getActivityAssistantBlockedReason(state({ questionIds: uuids(103) }))
+      ).toBe(
+        'A prévia tem 103 questões e o assistente trabalha com até 100. Remova 3 questões para continuar a conversa.'
+      );
+    });
+
+    it('names the filter past the limit', () => {
+      expect(
+        getActivityAssistantBlockedReason(
+          state({ filters: { contentId: uuids(120) } })
+        )
+      ).toBe(
+        'O filtro tem 120 assuntos selecionados e o assistente trabalha com até 100. Selecione menos para continuar a conversa.'
+      );
+      expect(
+        getActivityAssistantBlockedReason(
+          state({ filters: { areaKnowledgeId: uuids(101) } })
+        )
+      ).toContain('101 áreas de conhecimento selecionadas');
     });
   });
 

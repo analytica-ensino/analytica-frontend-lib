@@ -723,11 +723,14 @@ describe('AiAssistantPanel in "Criar atividade" (AE-3409)', () => {
   const renderActivityPanel = ({
     api = makeApi(),
     renderComposer,
+    onAnswer = jest.fn(),
+    blockedReason,
   }: {
     api?: ReturnType<typeof makeApi>;
     renderComposer?: Parameters<typeof AiAssistantPanel>[0]['renderComposer'];
+    onAnswer?: jest.Mock;
+    blockedReason?: string | null;
   } = {}) => {
-    const onAnswer = jest.fn();
     const onOpenChange = jest.fn();
     const getActivityState = jest.fn(() => ACTIVITY_STATE);
     render(
@@ -737,6 +740,7 @@ describe('AiAssistantPanel in "Criar atividade" (AE-3409)', () => {
         getActivityState={getActivityState}
         onAnswer={onAnswer}
         onOpenChange={onOpenChange}
+        blockedReason={blockedReason}
       >
         <AiAssistantButton label="Criar com IA" size="small" />
         <AiAssistantPanel
@@ -870,6 +874,139 @@ describe('AiAssistantPanel in "Criar atividade" (AE-3409)', () => {
       )
     );
     expect(screen.queryByText('Conversa antiga')).not.toBeInTheDocument();
+  });
+
+  /** The POST of the assistant answering with PROPOSAL_ANSWER */
+  const proposalPost = () =>
+    jest.fn(async () => ({
+      data: {
+        data: {
+          conversationId: 'c-1',
+          question: {
+            id: 'q-1',
+            content: 'Crie uma atividade',
+            createdAt: '2026-12-11T12:00:00.000Z',
+          },
+          answer: PROPOSAL_ANSWER,
+          usage: USAGE,
+        },
+      },
+    }));
+
+  it('waits for the preview before showing the answer and taking another question (AE-3410)', async () => {
+    let landed: (value: unknown) => void = () => undefined;
+    const onAnswer = jest.fn(
+      () =>
+        new Promise((resolve) => {
+          landed = resolve;
+        })
+    );
+    const api = makeApi({ post: proposalPost() });
+    renderActivityPanel({ api, onAnswer });
+    await openActivity();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Crie uma atividade{Enter}'
+    );
+    await waitFor(() => expect(onAnswer).toHaveBeenCalledTimes(1));
+
+    // The questions are still on their way to the preview
+    expect(screen.getByTestId('ai-assistant-loading')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Mensagem para o assistente')).toBeDisabled();
+
+    // Only the swap entered: the card says so, not the proposed addition
+    await act(async () =>
+      landed({
+        ...PROPOSAL_ANSWER,
+        activityProposal: {
+          add: [],
+          replace: [{ outQuestionId: 'q-1', inQuestionId: 'q-3' }],
+        },
+      })
+    );
+    expect(
+      await screen.findByTestId('ai-assistant-activity-replaced')
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-assistant-loading')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Mensagem para o assistente')
+    ).not.toBeDisabled();
+  });
+
+  it('shows no result when nothing entered the preview', async () => {
+    const onAnswer = jest.fn(async () => ({
+      ...PROPOSAL_ANSWER,
+      activityProposal: { add: [], replace: [] },
+    }));
+    renderActivityPanel({ api: makeApi({ post: proposalPost() }), onAnswer });
+    await openActivity();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Crie uma atividade{Enter}'
+    );
+
+    expect(await screen.findByText('Pronto.')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+  });
+
+  it('claims nothing entered the preview when the screen cannot apply it', async () => {
+    const onAnswer = jest.fn(async () => {
+      throw new Error('preview unavailable');
+    });
+    renderActivityPanel({ api: makeApi({ post: proposalPost() }), onAnswer });
+    await openActivity();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Crie uma atividade{Enter}'
+    );
+
+    expect(await screen.findByText('Pronto.')).toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByLabelText('Mensagem para o assistente')
+    ).not.toBeDisabled();
+  });
+
+  it('says why it takes no question and sends nothing while blocked', async () => {
+    const api = makeApi();
+    renderActivityPanel({
+      api,
+      blockedReason:
+        'A prévia tem 101 questões e o assistente trabalha com até 100. Remova 1 questão para continuar a conversa.',
+      renderComposer: (state) => (
+        <button
+          type="button"
+          disabled={state.disabled}
+          onClick={() => state.send('Crie uma atividade')}
+        >
+          Pedir
+        </button>
+      ),
+    });
+    await openActivity();
+
+    expect(
+      await screen.findByTestId('ai-assistant-limit-warning')
+    ).toHaveTextContent('Remova 1 questão para continuar a conversa.');
+    const ask = screen.getByRole('button', { name: 'Pedir' });
+    expect(ask).toBeDisabled();
+    // Even a send that skips the disabled box goes nowhere
+    ask.removeAttribute('disabled');
+    await userEvent.click(ask);
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.queryByText('Crie uma atividade')).not.toBeInTheDocument();
   });
 
   it('says the activity could not be generated when the bank fails', async () => {

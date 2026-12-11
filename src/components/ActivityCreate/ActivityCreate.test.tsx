@@ -825,6 +825,15 @@ const mockAddToast = jest.fn();
 let mockDraftFilters: ActivityFiltersData | null = null;
 let mockAppliedFilters: ActivityFiltersData | null = null;
 
+/** The filters store as the screen reads it, with the current filters */
+const mockQuestionFiltersState = () => ({
+  draftFilters: mockDraftFilters,
+  appliedFilters: mockAppliedFilters,
+  applyFilters: mockApplyFilters,
+  setDraftFilters: mockSetDraftFilters,
+  clearFilters: mockClearFilters,
+});
+
 const mockFetchQuestionsByIds = jest.fn();
 const mockUseQuestionsListReturn = {
   fetchQuestionsByIds: mockFetchQuestionsByIds,
@@ -847,8 +856,11 @@ const mockUseActivityFiltersDataReturn = {
 let mockAssistantProviderProps: {
   context?: string;
   getActivityState?: () => AiAssistantActivityState;
-  onAnswer?: (answer: AiAssistantMessage) => Promise<void> | void;
+  onAnswer?: (
+    answer: AiAssistantMessage
+  ) => Promise<AiAssistantMessage | void> | AiAssistantMessage | void;
   onOpenChange?: (open: boolean) => void;
+  blockedReason?: string | null;
 } = {};
 
 jest.mock('../AiAssistant/AiAssistantProvider', () => ({
@@ -913,16 +925,11 @@ jest.mock('./components/ActivityAssistantComposer', () => ({
 
 // Mock useQuestionFiltersStore
 jest.mock('../../store/questionFiltersStore', () => ({
-  useQuestionFiltersStore: (selector: (state: unknown) => unknown) => {
-    const mockState = {
-      draftFilters: mockDraftFilters,
-      appliedFilters: mockAppliedFilters,
-      applyFilters: mockApplyFilters,
-      setDraftFilters: mockSetDraftFilters,
-      clearFilters: mockClearFilters,
-    };
-    return selector(mockState);
-  },
+  useQuestionFiltersStore: Object.assign(
+    (selector: (state: unknown) => unknown) =>
+      selector(mockQuestionFiltersState()),
+    { getState: () => mockQuestionFiltersState() }
+  ),
 }));
 
 // Mock createUseQuestionsList
@@ -1050,16 +1057,12 @@ jest.mock('../..', () => {
           <div data-testid="modal-footer">{footer}</div>
         </div>
       ) : null,
-    useQuestionFiltersStore: (selector: (state: unknown) => unknown) => {
-      const mockState = {
-        draftFilters: mockDraftFilters,
-        appliedFilters: mockAppliedFilters,
-        applyFilters: mockApplyFilters,
-        setDraftFilters: mockSetDraftFilters,
-        clearFilters: mockClearFilters,
-      };
-      return selector(mockState);
-    },
+    // getState reads the filters as they are when a callback resumes
+    useQuestionFiltersStore: Object.assign(
+      (selector: (state: unknown) => unknown) =>
+        selector(mockQuestionFiltersState()),
+      { getState: () => mockQuestionFiltersState() }
+    ),
     useToastStore: (selector: (state: unknown) => unknown) => {
       const mockState = {
         toasts: [],
@@ -6185,10 +6188,13 @@ describe('CreateActivity', () => {
       activityProposal,
     });
 
+    /** Hands an answer to the screen; resolves with the answer as it shows */
     const answer = async (message: AiAssistantMessage) => {
+      let shown: AiAssistantMessage | void = undefined;
       await act(async () => {
-        await mockAssistantProviderProps.onAnswer?.(message);
+        shown = await mockAssistantProviderProps.onAnswer?.(message);
       });
+      return shown as AiAssistantMessage | void;
     };
 
     const setPanelOpen = (open: boolean) => {
@@ -6331,7 +6337,9 @@ describe('CreateActivity', () => {
       setPanelOpen(true);
       expect(screen.getByTestId('activity-list-questions')).toBeInTheDocument();
 
-      await answer(answerWith({ add: ['q7', 'q8'], replace: [] }));
+      const shown = await answer(
+        answerWith({ add: ['q7', 'q8'], replace: [] })
+      );
 
       expect(mockFetchQuestionsByIds).toHaveBeenCalledWith(['q7', 'q8']);
       expect(screen.getByTestId('activity-preview')).toBeInTheDocument();
@@ -6339,6 +6347,10 @@ describe('CreateActivity', () => {
         screen.queryByTestId('activity-list-questions')
       ).not.toBeInTheDocument();
       expect(previewOrder()).toEqual(['question-q7', 'question-q8']);
+      expect(shown?.activityProposal).toEqual({
+        add: ['q7', 'q8'],
+        replace: [],
+      });
       expect(mockSetDraftFilters).toHaveBeenCalledWith(
         expect.objectContaining({ subjectIds: ['subject2'] })
       );
@@ -6353,7 +6365,7 @@ describe('CreateActivity', () => {
       fireEvent.click(screen.getByTestId('add-question'));
       fireEvent.click(screen.getByTestId('add-question-2'));
 
-      await answer(
+      const shown = await answer(
         answerWith({
           add: [],
           replace: [{ outQuestionId: 'q1', inQuestionId: 'q9' }],
@@ -6362,14 +6374,30 @@ describe('CreateActivity', () => {
 
       expect(mockFetchQuestionsByIds).toHaveBeenCalledWith(['q9']);
       expect(previewOrder()).toEqual(['question-q9', 'question-q2']);
+      expect(shown?.activityProposal?.replace).toEqual([
+        { outQuestionId: 'q1', inQuestionId: 'q9' },
+      ]);
       expect(mockSetDraftFilters).not.toHaveBeenCalled();
     });
 
-    it('warns when the proposed questions cannot be loaded', async () => {
+    it('shows only the questions that could be loaded', async () => {
+      mockFetchQuestionsByIds.mockResolvedValue([bankQuestion('q7')]);
+      render(<CreateActivity {...defaultProps} />);
+
+      const shown = await answer(
+        answerWith({ add: ['q7', 'q8'], replace: [] })
+      );
+
+      expect(previewOrder()).toEqual(['question-q7']);
+      expect(shown?.activityProposal).toEqual({ add: ['q7'], replace: [] });
+      expect(mockAddToast).not.toHaveBeenCalled();
+    });
+
+    it('warns, and shows no result, when the proposed questions cannot be loaded', async () => {
       mockFetchQuestionsByIds.mockResolvedValue([]);
       render(<CreateActivity {...defaultProps} />);
 
-      await answer(answerWith({ add: ['q7'], replace: [] }));
+      const shown = await answer(answerWith({ add: ['q7'], replace: [] }));
 
       expect(mockAddToast).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -6377,7 +6405,132 @@ describe('CreateActivity', () => {
           description: 'Peça de novo ao assistente.',
         })
       );
+      expect(shown?.activityProposal).toEqual({ add: [], replace: [] });
       expect(screen.queryAllByTestId(/^question-q/)).toHaveLength(0);
+      expect(mockSetDraftFilters).not.toHaveBeenCalled();
+    });
+
+    describe('while the questions are on their way', () => {
+      let resolveFetch: (questions: QuestionActivity[]) => void;
+      let pending: Promise<AiAssistantMessage | void> | undefined;
+
+      /** Hands the answer over and leaves the search of its questions open */
+      const answerAndWait = (proposal: AiAssistantActivityProposal) => {
+        mockFetchQuestionsByIds.mockImplementation(
+          () =>
+            new Promise((resolve) => {
+              resolveFetch = resolve;
+            })
+        );
+        act(() => {
+          pending = Promise.resolve(
+            mockAssistantProviderProps.onAnswer?.(answerWith(proposal))
+          );
+        });
+      };
+
+      const finishFetch = async (questions: QuestionActivity[]) => {
+        let shown: AiAssistantMessage | void = undefined;
+        await act(async () => {
+          resolveFetch(questions);
+          shown = await pending;
+        });
+        return shown as AiAssistantMessage | void;
+      };
+
+      it('applies over the preview as it is when the questions arrive', async () => {
+        render(<CreateActivity {...defaultProps} />);
+        answerAndWait({ add: ['q1', 'q7'], replace: [] });
+        fireEvent.click(screen.getByTestId('add-question'));
+
+        const shown = await finishFetch([
+          bankQuestion('q1'),
+          bankQuestion('q7'),
+        ]);
+
+        expect(previewOrder()).toEqual(['question-q1', 'question-q7']);
+        expect(shown?.activityProposal).toEqual({ add: ['q7'], replace: [] });
+      });
+
+      it('keeps a subject and a bank applied meanwhile', async () => {
+        render(<CreateActivity {...defaultProps} />);
+        answerAndWait({ add: ['q7'], replace: [] });
+        mockSetDraftFilters.mockClear();
+        mockApplyFilters.mockClear();
+        mockAppliedFilters = { ...subjectFilters, bankIds: ['bank1'] };
+        mockDraftFilters = mockAppliedFilters;
+
+        await finishFetch([bankQuestion('q7')]);
+
+        expect(previewOrder()).toEqual(['question-q7']);
+        expect(mockSetDraftFilters).not.toHaveBeenCalled();
+        expect(mockApplyFilters).not.toHaveBeenCalled();
+      });
+
+      it('applies, as it is, a subject picked meanwhile but not applied yet', async () => {
+        render(<CreateActivity {...defaultProps} />);
+        answerAndWait({ add: ['q7'], replace: [] });
+        mockSetDraftFilters.mockClear();
+        mockApplyFilters.mockClear();
+        mockDraftFilters = subjectFilters;
+
+        await finishFetch([bankQuestion('q7')]);
+
+        expect(mockSetDraftFilters).not.toHaveBeenCalled();
+        expect(mockApplyFilters).toHaveBeenCalledTimes(1);
+      });
+
+      it('fills only the subject, keeping the rest selected meanwhile', async () => {
+        render(<CreateActivity {...defaultProps} />);
+        answerAndWait({ add: ['q7'], replace: [] });
+        mockSetDraftFilters.mockClear();
+        mockDraftFilters = {
+          ...subjectFilters,
+          subjectIds: [],
+          bankIds: ['bank1'],
+        };
+
+        await finishFetch([bankQuestion('q7')]);
+
+        expect(mockSetDraftFilters).toHaveBeenCalledWith({
+          ...subjectFilters,
+          bankIds: ['bank1'],
+          subjectIds: ['subject2'],
+        });
+        expect(mockApplyFilters).toHaveBeenCalled();
+      });
+    });
+
+    describe('past the limit of the assistant', () => {
+      const ids = (count: number) =>
+        Array.from({ length: count }, (_, index) => `q-${index + 10}`);
+
+      it('blocks the questions once the preview has more than 100', async () => {
+        mockAppliedFilters = subjectFilters;
+        mockDraftFilters = subjectFilters;
+        render(<CreateActivity {...defaultProps} />);
+        expect(mockAssistantProviderProps.blockedReason).toBeNull();
+        mockFetchQuestionsByIds.mockResolvedValue(
+          ids(101).map((id) => bankQuestion(id))
+        );
+
+        await answer(answerWith({ add: ids(101), replace: [] }));
+
+        expect(screen.getByTestId('questions-count')).toHaveTextContent('101');
+        expect(mockAssistantProviderProps.blockedReason).toBe(
+          'A prévia tem 101 questões e o assistente trabalha com até 100. Remova 1 questão para continuar a conversa.'
+        );
+      });
+
+      it('blocks the questions while a filter has more than 100 items', () => {
+        mockDraftFilters = { ...subjectFilters, contentIds: ids(101) };
+
+        render(<CreateActivity {...defaultProps} />);
+
+        expect(mockAssistantProviderProps.blockedReason).toContain(
+          'O filtro tem 101 assuntos selecionados'
+        );
+      });
     });
 
     it('ignores answers that propose nothing', async () => {

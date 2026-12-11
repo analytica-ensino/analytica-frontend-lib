@@ -140,7 +140,9 @@ export const AiAssistantPanel = ({
   const outOfQuestions =
     (usage !== null && usage.questionsRemaining <= 0) ||
     limitError?.limit === AI_ASSISTANT_LIMIT.USER_QUESTIONS;
-  const blocked = outOfQuestions || limitError !== null;
+  const { blockedReason } = assistant;
+  const blocked =
+    outOfQuestions || limitError !== null || blockedReason !== null;
   let alert: { tone: 'warning' | 'error'; message: string } | null = null;
   if (limitError?.limit === AI_ASSISTANT_LIMIT.INSTITUTION_TOKENS) {
     alert = { tone: 'error', message: limitError.message };
@@ -152,6 +154,9 @@ export const AiAssistantPanel = ({
         usage?.renewsAt ?? limitError?.renewsAt
       ),
     };
+  } else if (blockedReason) {
+    // The screen's own reason, such as a preview past the assistant's limit
+    alert = { tone: 'warning', message: blockedReason };
   } else if (usage && usage.questionsRemaining <= AI_ASSISTANT_NEAR_LIMIT) {
     alert = {
       tone: 'warning',

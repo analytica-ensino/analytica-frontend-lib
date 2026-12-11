@@ -5,7 +5,8 @@ import type {
 } from '../../types/activityFilters';
 import type { Question } from '../../types/questions';
 import type {
-  AiAssistantActivityReplacement,
+  AiAssistantActivityFilters,
+  AiAssistantActivityProposal,
   AiAssistantActivityState,
 } from '../../types/aiAssistant';
 import type { PreviewQuestion } from '../ActivityPreview/ActivityPreview';
@@ -229,28 +230,95 @@ export const buildActivityAssistantState = ({
 };
 
 /**
- * The preview with questions swapped, each in the place of the one it
- * replaces (AE-3410). A swap whose question left the preview, or whose new
- * question is already in it or could not be loaded, is skipped.
- * @param {PreviewQuestion[]} questions - The preview, in order
- * @param {AiAssistantActivityReplacement[]} replacements - The swaps
- * @param {Map<string, PreviewQuestion>} incoming - The new questions by id
- * @returns {PreviewQuestion[]} The preview after the swaps
+ * The most ids the assistant takes in each list of the activity: the
+ * preview's questions and every filter (`ASSISTANT_ACTIVITY_MAX_QUESTIONS`
+ * of the backend). Past it the question is refused with a 400.
  */
-export const replacePreviewQuestions = (
+export const ACTIVITY_ASSISTANT_MAX_IDS = 100;
+
+/** How the panel names each filter of the activity, already in the plural */
+const FILTER_SELECTION_LABEL: Record<keyof AiAssistantActivityFilters, string> =
+  {
+    questionType: 'tipos de questão selecionados',
+    questionBankYearId: 'anos de banca selecionados',
+    areaKnowledgeId: 'áreas de conhecimento selecionadas',
+    subjectId: 'componentes curriculares selecionados',
+    topicId: 'temas selecionados',
+    subtopicId: 'subtemas selecionados',
+    contentId: 'assuntos selecionados',
+  };
+
+/**
+ * Why the assistant cannot take a question over this activity (AE-3410): a
+ * preview or a filter past its limit. The person is told before anything is
+ * sent and the activity stays as it is: trimming the lists would make the
+ * assistant work over an activity that is not the one on screen.
+ * @param {AiAssistantActivityState} state - The activity as it would be sent
+ * @returns {string | null} The reason, or null when the question can go
+ */
+export const getActivityAssistantBlockedReason = (
+  state: AiAssistantActivityState
+): string | null => {
+  const count = state.questionIds.length;
+  if (count > ACTIVITY_ASSISTANT_MAX_IDS) {
+    const excess = count - ACTIVITY_ASSISTANT_MAX_IDS;
+    const removal = excess === 1 ? '1 questão' : `${excess} questões`;
+    return `A prévia tem ${count} questões e o assistente trabalha com até ${ACTIVITY_ASSISTANT_MAX_IDS}. Remova ${removal} para continuar a conversa.`;
+  }
+  const filter = (
+    Object.keys(FILTER_SELECTION_LABEL) as (keyof AiAssistantActivityFilters)[]
+  ).find(
+    (key) => (state.filters[key]?.length ?? 0) > ACTIVITY_ASSISTANT_MAX_IDS
+  );
+  if (!filter) return null;
+  return `O filtro tem ${state.filters[filter]?.length} ${FILTER_SELECTION_LABEL[filter]} e o assistente trabalha com até ${ACTIVITY_ASSISTANT_MAX_IDS}. Selecione menos para continuar a conversa.`;
+};
+
+/** What a proposal did to the preview */
+export interface AppliedActivityProposal {
+  /** The preview afterwards, in order */
+  questions: PreviewQuestion[];
+  /** Only the additions and swaps that really happened */
+  applied: AiAssistantActivityProposal;
+}
+
+/**
+ * Puts a proposal of the assistant into the preview (AE-3410). Each swap
+ * takes the place of the question it replaces; the additions go at the end,
+ * as "Adicionar automaticamente" does. A question that could not be loaded,
+ * one already in the preview, and a swap whose question left it are skipped,
+ * and only what happened is reported, so the answer's card tells the truth.
+ * @param {PreviewQuestion[]} questions - The preview, in order
+ * @param {AiAssistantActivityProposal} proposal - What the assistant proposed
+ * @param {Map<string, PreviewQuestion>} incoming - The loaded questions by id
+ * @returns {AppliedActivityProposal} The new preview and what entered it
+ */
+export const applyActivityProposal = (
   questions: PreviewQuestion[],
-  replacements: AiAssistantActivityReplacement[],
+  proposal: AiAssistantActivityProposal,
   incoming: Map<string, PreviewQuestion>
-): PreviewQuestion[] =>
-  replacements.reduce((current, { outQuestionId, inQuestionId }) => {
-    const next = incoming.get(inQuestionId);
-    if (!next || current.some((question) => question.id === inQuestionId)) {
-      return current;
+): AppliedActivityProposal => {
+  const applied: AiAssistantActivityProposal = { add: [], replace: [] };
+  let next = questions;
+  const has = (id: string) => next.some((question) => question.id === id);
+  proposal.replace.forEach((swap) => {
+    const question = incoming.get(swap.inQuestionId);
+    if (!question || !has(swap.outQuestionId) || has(swap.inQuestionId)) {
+      return;
     }
-    return current.map((question) =>
-      question.id === outQuestionId ? next : question
+    next = next.map((current) =>
+      current.id === swap.outQuestionId ? question : current
     );
-  }, questions);
+    applied.replace.push(swap);
+  });
+  proposal.add.forEach((id) => {
+    const question = incoming.get(id);
+    if (!question || has(id)) return;
+    next = [...next, question];
+    applied.add.push(id);
+  });
+  return { questions: next, applied };
+};
 
 /**
  * The subjects of some questions, each once, for a filter that has none yet:

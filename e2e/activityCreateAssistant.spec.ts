@@ -22,6 +22,7 @@ interface AssistantLog {
   drafts: { method: string; questionIds?: string[] }[];
   activities: string[];
   feedback: { url: string; body: unknown }[];
+  bankSearches: string[][];
 }
 
 const STATEMENTS = {
@@ -61,6 +62,37 @@ const readLog = (page: Page) =>
   );
 
 const previewList = (page: Page) => page.getByTestId('questions-list');
+
+/** How the fake `/questions/by-ids` of the story answers */
+interface BankControl {
+  hold?: Promise<unknown>;
+  fail?: boolean;
+  missing?: string[];
+}
+
+type BankWindow = {
+  __activityAssistantBank?: BankControl;
+  __releaseBank?: () => void;
+};
+
+/** Holds the search of the proposed questions until `releaseBank` */
+const holdBank = (page: Page) =>
+  page.evaluate(() => {
+    const win = window as unknown as BankWindow;
+    win.__activityAssistantBank = {
+      hold: new Promise<void>((resolve) => {
+        win.__releaseBank = resolve;
+      }),
+    };
+  });
+
+const releaseBank = (page: Page) =>
+  page.evaluate(() => (window as unknown as BankWindow).__releaseBank?.());
+
+const setBank = (page: Page, control: Omit<BankControl, 'hold'>) =>
+  page.evaluate((value) => {
+    (window as unknown as BankWindow).__activityAssistantBank = value;
+  }, control);
 
 /** Ticks a subject in the filter popover (its checkbox is visually hidden) */
 const pickSubject = async (page: Page, subject: string) => {
@@ -439,6 +471,82 @@ test.describe('answers applied to the preview (AE-3410)', () => {
     const last = (await readLog(page)).messages.at(-1);
     expect(last?.question).toBe('Questões mais difíceis');
     expect(last?.activityState?.questionIds).toEqual(['q-1', 'q-3']);
+  });
+});
+
+test.describe('a slow or failing search of the proposed questions (AE-3410)', () => {
+  test('waits for the questions before showing the result and taking another question', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await holdBank(page);
+    await ask(page, 'Crie uma atividade sobre seleção natural.');
+
+    // The answer came, but its questions are still on their way
+    await expect
+      .poll(async () => (await readLog(page)).bankSearches)
+      .toEqual([['q-1', 'q-2', 'q-3']]);
+    await expect(page.getByTestId('ai-assistant-loading')).toBeVisible();
+    await expect(prompt(page)).toBeDisabled();
+    await expect(page.getByTestId('ai-assistant-activity-added')).toHaveCount(
+      0
+    );
+    await expect(
+      page.getByRole('button', { name: 'Questões com mais contexto' })
+    ).toHaveCount(0);
+
+    await releaseBank(page);
+    await expect(page.getByTestId('ai-assistant-activity-added')).toBeVisible();
+    await expect(page.getByText('3 questões adicionadas')).toBeVisible();
+
+    await page
+      .getByRole('button', { name: 'Questões com mais contexto' })
+      .click();
+    await expect(page.getByTestId('ai-assistant-activity-added')).toHaveCount(
+      2
+    );
+    const adjustment = (await readLog(page)).messages.at(-1);
+    expect(adjustment?.question).toBe('Questões com mais contexto');
+    expect(adjustment?.activityState?.questionIds).toEqual([
+      'q-1',
+      'q-2',
+      'q-3',
+    ]);
+  });
+
+  test('announces no result when the questions cannot be loaded', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await setBank(page, { fail: true });
+    await ask(page, 'Crie uma atividade sobre seleção natural.');
+
+    await expect(
+      page.getByText('Não foi possível colocar as questões na atividade')
+    ).toBeVisible();
+    await expect(
+      page.getByText('Montei a atividade com 3 questões sobre o tema pedido.')
+    ).toBeVisible();
+    await expect(page.getByTestId('ai-assistant-activity-added')).toHaveCount(
+      0
+    );
+    await expect(prompt(page)).toBeEnabled();
+    expect((await readLog(page)).drafts).toEqual([]);
+  });
+
+  test('tells only the questions that entered the preview', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await setBank(page, { missing: ['q-2', 'q-3'] });
+    await ask(page, 'Crie uma atividade sobre seleção natural.');
+
+    await expect(page.getByTestId('ai-assistant-activity-added')).toContainText(
+      'A questão foi adicionada à atividade!'
+    );
+    await expect(page.getByText('1 questão adicionada')).toBeVisible();
+    await expect(previewList(page)).toContainText(STATEMENTS.q1);
+    await expect(previewList(page)).not.toContainText(STATEMENTS.q2);
   });
 });
 

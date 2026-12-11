@@ -33,7 +33,9 @@ import { DEFAULT_MODULES } from '../../types/modulesConfig';
  * - in "Falha na primeira pergunta" the first question fails.
  *
  * Every request is logged in `window.__activityAssistantLog` for the browser
- * tests (`e2e/activityCreateAssistant.spec.ts`).
+ * tests (`e2e/activityCreateAssistant.spec.ts`), and
+ * `window.__activityAssistantBank` lets them hold, fail or trim the search of
+ * the proposed questions (`/questions/by-ids`).
  */
 
 /** What the browser tests read back */
@@ -47,11 +49,24 @@ interface ActivityAssistantLog {
   drafts: { method: string; questionIds?: string[] }[];
   activities: string[];
   feedback: unknown[];
+  /** The ids of each search of proposed questions (`/questions/by-ids`) */
+  bankSearches: string[][];
+}
+
+/** How the fake `/questions/by-ids` answers, set by the browser tests */
+interface ActivityAssistantBankControl {
+  /** Answers only once this settles */
+  hold?: Promise<unknown>;
+  /** Answers with an error */
+  fail?: boolean;
+  /** Ids it does not find */
+  missing?: string[];
 }
 
 declare global {
   interface Window {
     __activityAssistantLog?: ActivityAssistantLog;
+    __activityAssistantBank?: ActivityAssistantBankControl;
   }
 }
 
@@ -227,6 +242,7 @@ const buildFakeApi = (mode: FakeMode): BaseApiClient => {
     drafts: [],
     activities: [],
     feedback: [],
+    bankSearches: [],
   };
   window.__activityAssistantLog = log;
   let used = 3;
@@ -388,7 +404,20 @@ const buildFakeApi = (mode: FakeMode): BaseApiClient => {
         };
       }
       if (url === '/questions/by-ids') {
-        const ids = (body?.questionsIds as string[]) ?? [];
+        log.bankSearches.push((body?.questionsIds as string[]) ?? []);
+        const control = window.__activityAssistantBank;
+        await control?.hold;
+        if (control?.fail) {
+          throw Object.assign(
+            new Error('Request failed with status code 500'),
+            {
+              response: { status: 500, data: {} },
+            }
+          );
+        }
+        const ids = ((body?.questionsIds as string[]) ?? []).filter(
+          (id) => !control?.missing?.includes(id)
+        );
         return {
           data: {
             message: 'ok',
