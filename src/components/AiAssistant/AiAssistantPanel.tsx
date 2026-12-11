@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ListIcon, SparkleIcon, XIcon } from '@phosphor-icons/react';
 import { AlertDialog } from '../AlertDialog/AlertDialog';
 import Button from '../Button/Button';
@@ -15,6 +15,7 @@ import {
   type ActionPlan,
 } from '../../types/actionPlans';
 import {
+  AI_ASSISTANT_CONTEXT,
   AI_ASSISTANT_LIMIT,
   AI_ASSISTANT_ROLE,
   type AiAssistantMessage,
@@ -29,11 +30,14 @@ import {
   AiAssistantWelcome,
 } from './AiAssistantParts';
 import {
+  AI_ASSISTANT_ACTIVITY_LOADING_MESSAGES,
+  AI_ASSISTANT_LOADING_MESSAGES,
   AI_ASSISTANT_NEAR_LIMIT,
   AI_ASSISTANT_SUGGESTIONS,
   formatAiAssistantDate,
   formatAiAssistantLimitReached,
   formatAiAssistantRemaining,
+  getAiAssistantReplies,
   getAiAssistantSourcesSchoolId,
   getFirstName,
 } from './aiAssistant.utils';
@@ -42,13 +46,37 @@ import { getAiAssistantActionPlan } from './aiAssistantApi';
 const HEADER_ICON_BUTTON_CLASSES =
   '!text-white hover:!bg-white/15 hover:!text-white focus-visible:!ring-white/60';
 
+/** The send button of the panel's input, dark as the Figma draws it */
+export const AI_ASSISTANT_SEND_BUTTON_CLASSES =
+  'h-11 w-11 bg-primary-950 hover:bg-primary-900';
+
+/** What a host's own input box gets from the panel */
+export interface AiAssistantComposerState {
+  /** Out of questions, refused by a limit or waiting for an answer */
+  disabled: boolean;
+  /** No question asked yet in the conversation on screen */
+  isNewConversation: boolean;
+  /** Asks a question */
+  send: (question: string) => void;
+}
+
 export interface AiAssistantPanelProps {
   /** The logged-in person, for "Olá, Ana!" */
   userName?: string | null;
   /** A manager picks the plan's responsible; a teacher is the responsible */
   isManager: boolean;
-  /** The suggested questions of the profile (the manager's by default) */
+  /**
+   * The suggested questions of the profile (the manager's by default); none
+   * leaves the welcome card alone
+   */
   suggestions?: readonly string[];
+  /** The text under the greeting, when the context has its own (AE-3409) */
+  welcomeDescription?: string;
+  /**
+   * The host's own input box instead of the plain one ("Criar atividade":
+   * chips, insight and microphone, AE-3409)
+   */
+  renderComposer?: (state: AiAssistantComposerState) => ReactNode;
   /**
    * The address "Ver origem" of a plan reopens this conversation at; left
    * out, the plan keeps no link
@@ -71,10 +99,17 @@ export const AiAssistantPanel = ({
   userName,
   isManager,
   suggestions = AI_ASSISTANT_SUGGESTIONS,
+  welcomeDescription,
+  renderComposer,
   buildOriginLink,
   className,
 }: Readonly<AiAssistantPanelProps>) => {
   const assistant = useAiAssistant();
+  const messages = assistant?.messages;
+  const replies = useMemo(
+    () => getAiAssistantReplies(messages ?? []),
+    [messages]
+  );
   const [planModal, setPlanModal] = useState<PlanModalState | null>(null);
   const [toDelete, setToDelete] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -97,14 +132,10 @@ export const AiAssistantPanel = ({
   }, [isOpen]);
 
   if (!assistant?.isOpen) return null;
-  const {
-    apiClient,
-    messages,
-    usage,
-    limitError,
-    conversationId,
-    showHistory,
-  } = assistant;
+  const { apiClient, usage, limitError, conversationId, showHistory } =
+    assistant;
+  const conversation = assistant.messages;
+  const isActivity = assistant.context === AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE;
 
   const outOfQuestions =
     (usage !== null && usage.questionsRemaining <= 0) ||
@@ -285,23 +316,27 @@ export const AiAssistantPanel = ({
               aria-relevant="additions"
               className="flex-1 overflow-y-auto p-6"
             >
-              {messages.length === 0 && !assistant.isLoadingConversation ? (
+              {conversation.length === 0 && !assistant.isLoadingConversation ? (
                 <AiAssistantWelcome
                   firstName={getFirstName(userName)}
                   usage={usage}
+                  description={welcomeDescription}
                   suggestions={suggestions}
                   disabled={blocked || isSending}
                   onSuggestion={(question) => assistant.send(question)}
                 />
               ) : (
                 <div className="flex flex-col gap-6">
-                  {messages.map((message) =>
+                  {conversation.map((message) =>
                     message.role === AI_ASSISTANT_ROLE.USER ? (
                       <AiAssistantQuestion key={message.id} message={message} />
                     ) : (
                       <AiAssistantAnswer
                         key={message.id}
                         message={message}
+                        context={assistant.context}
+                        onQuickReply={(text) => assistant.send(text)}
+                        reply={replies.get(message.id)}
                         onRate={(feedback) =>
                           assistant.rate(message.id, feedback)
                         }
@@ -311,7 +346,15 @@ export const AiAssistantPanel = ({
                       />
                     )
                   )}
-                  {isSending && <AiAssistantLoading />}
+                  {isSending && (
+                    <AiAssistantLoading
+                      messages={
+                        isActivity
+                          ? AI_ASSISTANT_ACTIVITY_LOADING_MESSAGES
+                          : AI_ASSISTANT_LOADING_MESSAGES
+                      }
+                    />
+                  )}
                 </div>
               )}
               <div ref={bottomRef} />
@@ -323,15 +366,23 @@ export const AiAssistantPanel = ({
                   message={alert.message}
                 />
               )}
-              <ChatbotInput
-                onSend={(text) => assistant.send(text)}
-                disabled={blocked || isSending}
-                placeholder="Pergunte sobre dados e resultados..."
-                className="border-t-0 px-0"
-                minHeight={93}
-                sendIconWeight="regular"
-                sendButtonClassName="h-11 w-11 bg-primary-950 hover:bg-primary-900"
-              />
+              {renderComposer ? (
+                renderComposer({
+                  disabled: blocked || isSending,
+                  isNewConversation: conversation.length === 0,
+                  send: (text) => assistant.send(text),
+                })
+              ) : (
+                <ChatbotInput
+                  onSend={(text) => assistant.send(text)}
+                  disabled={blocked || isSending}
+                  placeholder="Pergunte sobre dados e resultados..."
+                  className="border-t-0 px-0"
+                  minHeight={93}
+                  sendIconWeight="regular"
+                  sendButtonClassName={AI_ASSISTANT_SEND_BUTTON_CLASSES}
+                />
+              )}
             </div>
           </div>
         </div>
@@ -358,6 +409,10 @@ export const AiAssistantPanel = ({
 
 export interface AiAssistantButtonProps {
   className?: string;
+  /** The text; "Criar com IA" beside the title of "Criar atividade" (AE-3409) */
+  label?: string;
+  /** Medium (40px) beside the report's actions; small in a header */
+  size?: 'small' | 'medium';
 }
 
 /**
@@ -369,18 +424,20 @@ export interface AiAssistantButtonProps {
  */
 export const AiAssistantButton = ({
   className,
+  label = 'Assistente',
+  size = 'medium',
 }: Readonly<AiAssistantButtonProps>) => {
   const assistant = useAiAssistant();
   if (!assistant || assistant.isOpen) return null;
   return (
     <Button
       variant="solid-light"
-      size="medium"
+      size={size}
       className={className}
       iconLeft={<SparkleIcon size={18} aria-hidden />}
       onClick={assistant.open}
     >
-      Assistente
+      {label}
     </Button>
   );
 };

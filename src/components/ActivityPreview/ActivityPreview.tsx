@@ -54,6 +54,8 @@ interface ActivityPreviewProps {
   isDark?: boolean;
   /** Shown after the questions, e.g. the attached books ("Livro da aula") */
   children?: ReactNode;
+  /** The empty state's hint, when there is more than the bank to add from */
+  emptyDescription?: string;
 }
 
 export const ActivityPreview = ({
@@ -67,6 +69,7 @@ export const ActivityPreview = ({
   onPositionsChange,
   isDark = false,
   children,
+  emptyDescription = 'Utilize a coluna ao lado para adicionar questões à atividade.',
 }: ActivityPreviewProps) => {
   const onPositionsChangeRef = useRef(onPositionsChange);
   onPositionsChangeRef.current = onPositionsChange;
@@ -192,7 +195,7 @@ export const ActivityPreview = ({
         <EmptyState
           image={<Activities />}
           title="Nenhuma questão adicionada ainda"
-          description="Utilize a coluna ao lado para adicionar questões à atividade."
+          description={emptyDescription}
           size="compact"
         />
       ) : (

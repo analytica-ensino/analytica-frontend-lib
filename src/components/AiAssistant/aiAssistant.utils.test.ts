@@ -1,10 +1,18 @@
 import {
+  AI_ASSISTANT_MESSAGE_STATUS,
+  AI_ASSISTANT_ROLE,
+  type AiAssistantMessage,
+} from '../../types/aiAssistant';
+import {
   formatAiAssistantBadge,
   formatAiAssistantDataUpdatedAt,
   formatAiAssistantDate,
   formatAiAssistantLimitReached,
+  formatAiAssistantList,
   formatAiAssistantRemaining,
   formatAiAssistantRenewal,
+  formatWeakTopicInsight,
+  getAiAssistantReplies,
   getAiAssistantSourcesSchoolId,
   getAiAssistantUsageTone,
   getFirstName,
@@ -110,5 +118,46 @@ describe('aiAssistant.utils', () => {
     ).toBeUndefined();
     expect(getAiAssistantSourcesSchoolId([source()])).toBeUndefined();
     expect(getAiAssistantSourcesSchoolId([])).toBeUndefined();
+  });
+
+  it('writes the insight card sentence (AE-3408)', () => {
+    expect(formatWeakTopicInsight('A', '3º ano', 'Frações')).toBe(
+      'A turma A do 3º ano está com mais dificuldade em Frações.'
+    );
+  });
+
+  it('says a list as a sentence does', () => {
+    expect(formatAiAssistantList([])).toBe('');
+    expect(formatAiAssistantList(['Frações'])).toBe('Frações');
+    expect(formatAiAssistantList(['Frações', 'Razão'])).toBe('Frações e Razão');
+    expect(formatAiAssistantList(['Frações', 'Razão', 'Porcentagem'])).toBe(
+      'Frações, Razão e Porcentagem'
+    );
+  });
+
+  it('pairs each answer with the question that came right after it (AE-3410)', () => {
+    const message = (
+      id: string,
+      role: AiAssistantMessage['role'],
+      content = id
+    ): AiAssistantMessage => ({
+      id,
+      role,
+      content,
+      createdAt: '2026-12-11T12:00:00Z',
+      status: AI_ASSISTANT_MESSAGE_STATUS.OK,
+      feedback: null,
+      sources: [],
+      actionPlanDraft: null,
+      insufficientData: false,
+      actionPlanId: null,
+    });
+    const replies = getAiAssistantReplies([
+      message('q-1', AI_ASSISTANT_ROLE.USER),
+      message('a-1', AI_ASSISTANT_ROLE.ASSISTANT),
+      message('q-2', AI_ASSISTANT_ROLE.USER, 'Trocar questão'),
+      message('a-2', AI_ASSISTANT_ROLE.ASSISTANT),
+    ]);
+    expect(Array.from(replies.entries())).toEqual([['a-1', 'Trocar questão']]);
   });
 });
