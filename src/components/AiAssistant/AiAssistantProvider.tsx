@@ -10,8 +10,11 @@ import {
 } from 'react';
 import type { BaseApiClient } from '../../types/api';
 import {
+  AI_ASSISTANT_CONTEXT,
   AI_ASSISTANT_MESSAGE_STATUS,
   AI_ASSISTANT_ROLE,
+  type AiAssistantActivityState,
+  type AiAssistantContextType,
   type AiAssistantConversation,
   type AiAssistantFeedback,
   type AiAssistantMessage,
@@ -19,6 +22,8 @@ import {
   type AiAssistantUsage,
 } from '../../types/aiAssistant';
 import {
+  AI_ASSISTANT_ACTIVITY_FAILED_MESSAGE,
+  AI_ASSISTANT_FAILED_MESSAGE,
   deleteAiAssistantConversation,
   getAiAssistantConversation,
   getAiAssistantUsage,
@@ -32,6 +37,8 @@ import {
 /** Everything the panel reads and does */
 export interface AiAssistantContextValue {
   apiClient: BaseApiClient;
+  /** Where the assistant is used: the reports or "Criar atividade" */
+  context: AiAssistantContextType;
   isOpen: boolean;
   showHistory: boolean;
   conversationId: string | null;
@@ -41,6 +48,8 @@ export interface AiAssistantContextValue {
   usage: AiAssistantUsage | null;
   /** The last refusal of a question by a monthly limit */
   limitError: AiAssistantSendError | null;
+  /** Why the screen takes no question now; nothing is sent while it is set */
+  blockedReason: string | null;
   conversations: AiAssistantConversation[];
   isLoadingConversations: boolean;
   search: string;
@@ -68,6 +77,33 @@ export interface AiAssistantProviderProps {
   apiClient: BaseApiClient;
   /** Opens the panel on this conversation ("Ver origem" of a plan) */
   initialConversationId?: string | null;
+  /**
+   * Where the assistant is used (AE-3409): every question and the history
+   * stay in it. Left out, the reports, as the apps asked before AE-3406.
+   */
+  context?: AiAssistantContextType;
+  /**
+   * The activity on screen, read when each question of "Criar atividade" is
+   * sent: the backend proposes questions over it
+   */
+  getActivityState?: () => AiAssistantActivityState;
+  /**
+   * Each answer that arrives, for the screen to apply what it proposes. The
+   * answer shows, and the next question can go, only once this settles; it
+   * resolves with the answer as it should show (only the questions that
+   * really entered the preview), or with nothing to keep it as it came. When
+   * it fails, the answer shows without its proposal.
+   */
+  onAnswer?: (
+    answer: AiAssistantMessage
+  ) => Promise<AiAssistantMessage | void> | AiAssistantMessage | void;
+  /**
+   * Why the screen takes no question now (a preview past the assistant's
+   * limit): nothing is sent and the panel says so, the screen stays as it is
+   */
+  blockedReason?: string | null;
+  /** The panel opened or closed, for a screen that makes room for it */
+  onOpenChange?: (isOpen: boolean) => void;
   children: ReactNode;
 }
 
@@ -82,6 +118,11 @@ const SEARCH_DEBOUNCE_MS = 300;
 export const AiAssistantProvider = ({
   apiClient,
   initialConversationId,
+  context,
+  getActivityState,
+  onAnswer,
+  onOpenChange,
+  blockedReason = null,
   children,
 }: Readonly<AiAssistantProviderProps>) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -101,6 +142,16 @@ export const AiAssistantProvider = ({
   const [search, setSearch] = useState('');
   const apiRef = useRef(apiClient);
   apiRef.current = apiClient;
+  const getActivityStateRef = useRef(getActivityState);
+  getActivityStateRef.current = getActivityState;
+  const onAnswerRef = useRef(onAnswer);
+  onAnswerRef.current = onAnswer;
+  const onOpenChangeRef = useRef(onOpenChange);
+  onOpenChangeRef.current = onOpenChange;
+  const failedMessage =
+    context === AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE
+      ? AI_ASSISTANT_ACTIVITY_FAILED_MESSAGE
+      : AI_ASSISTANT_FAILED_MESSAGE;
   // Changes whenever another conversation takes the screen, so an answer that
   // arrives late lands nowhere instead of in the conversation now open
   const viewRef = useRef(0);
@@ -113,22 +164,33 @@ export const AiAssistantProvider = ({
     }
   }, []);
 
-  const refreshConversations = useCallback(async (text: string) => {
-    setIsLoadingConversations(true);
-    try {
-      setConversations(
-        await listAiAssistantConversations(apiRef.current, text)
-      );
-    } catch {
-      setConversations([]);
-    } finally {
-      setIsLoadingConversations(false);
-    }
-  }, []);
+  const refreshConversations = useCallback(
+    async (text: string) => {
+      setIsLoadingConversations(true);
+      try {
+        setConversations(
+          await listAiAssistantConversations(apiRef.current, text, context)
+        );
+      } catch {
+        setConversations([]);
+      } finally {
+        setIsLoadingConversations(false);
+      }
+    },
+    [context]
+  );
 
   useEffect(() => {
     if (isOpen) refreshUsage();
   }, [isOpen, refreshUsage]);
+
+  // Skips the first run: the panel starts closed, nothing changed yet
+  const reportedOpenRef = useRef(isOpen);
+  useEffect(() => {
+    if (reportedOpenRef.current === isOpen) return;
+    reportedOpenRef.current = isOpen;
+    onOpenChangeRef.current?.(isOpen);
+  }, [isOpen]);
 
   useEffect(() => {
     if (!isOpen || !showHistory) return undefined;
@@ -177,7 +239,7 @@ export const AiAssistantProvider = ({
   const submit = useCallback(
     async (question: string, restore: AiAssistantMessage[] = []) => {
       const text = question.trim();
-      if (!text || isSending) return;
+      if (!text || isSending || blockedReason) return;
       const pending: AiAssistantMessage = {
         id: `pending-${Date.now()}`,
         role: AI_ASSISTANT_ROLE.USER,
@@ -197,11 +259,26 @@ export const AiAssistantProvider = ({
         const exchange = await sendAiAssistantQuestion(
           apiRef.current,
           text,
-          conversationId
+          conversationId,
+          context && {
+            context,
+            activityState: getActivityStateRef.current?.(),
+          }
         );
         setUsage(exchange.usage);
         setLimitError(null);
         if (showHistory) refreshConversations(search);
+        // What the person asked for lands on the screen even when they went
+        // to another conversation meanwhile: it is saved in its own. Until it
+        // has landed, the answer waits and nothing else can be asked, so the
+        // next question carries the activity with it (AE-3410)
+        let answer = exchange.answer;
+        try {
+          answer = (await onAnswerRef.current?.(exchange.answer)) ?? answer;
+        } catch {
+          // The screen could not apply it: nothing is claimed to be in it
+          answer = { ...exchange.answer, activityProposal: null };
+        }
         // The person left for another conversation: the answer stays saved
         // in its own, and only the month's usage is news here
         if (view !== viewRef.current) return;
@@ -209,10 +286,10 @@ export const AiAssistantProvider = ({
         setMessages((current) => [
           ...current.filter((message) => message.id !== pending.id),
           exchange.question,
-          exchange.answer,
+          answer,
         ]);
       } catch (error) {
-        const refusal = toAiAssistantSendError(error);
+        const refusal = toAiAssistantSendError(error, failedMessage);
         // A monthly limit holds whatever conversation is open
         if (refusal.kind === 'limit') setLimitError(refusal);
         if (view !== viewRef.current) return;
@@ -242,7 +319,16 @@ export const AiAssistantProvider = ({
         setIsSending(false);
       }
     },
-    [conversationId, isSending, refreshConversations, search, showHistory]
+    [
+      blockedReason,
+      context,
+      conversationId,
+      failedMessage,
+      isSending,
+      refreshConversations,
+      search,
+      showHistory,
+    ]
   );
 
   const send = useCallback((question: string) => submit(question), [submit]);
@@ -254,7 +340,7 @@ export const AiAssistantProvider = ({
         .slice(0, Math.max(index, 0))
         .reverse()
         .find((m) => m.role === AI_ASSISTANT_ROLE.USER);
-      if (index < 0 || !question || isSending) return;
+      if (index < 0 || !question || isSending || blockedReason) return;
       // The failed pair leaves the screen and the question comes back at the
       // end, so the conversation reads as one question and its answer. A
       // reopened conversation still lists the failed pair: the backend keeps it
@@ -262,7 +348,7 @@ export const AiAssistantProvider = ({
       setMessages((current) => current.filter((m) => !dropped.has(m.id)));
       await submit(question.content, [question, messages[index]]);
     },
-    [isSending, messages, submit]
+    [blockedReason, isSending, messages, submit]
   );
 
   const rate = useCallback(
@@ -315,6 +401,7 @@ export const AiAssistantProvider = ({
   const value = useMemo<AiAssistantContextValue>(
     () => ({
       apiClient,
+      context: context ?? AI_ASSISTANT_CONTEXT.REPORTS,
       isOpen,
       showHistory,
       conversationId,
@@ -323,6 +410,7 @@ export const AiAssistantProvider = ({
       isLoadingConversation,
       usage,
       limitError,
+      blockedReason,
       conversations,
       isLoadingConversations,
       search,
@@ -340,6 +428,7 @@ export const AiAssistantProvider = ({
     }),
     [
       apiClient,
+      context,
       isOpen,
       showHistory,
       conversationId,
@@ -348,6 +437,7 @@ export const AiAssistantProvider = ({
       isLoadingConversation,
       usage,
       limitError,
+      blockedReason,
       conversations,
       isLoadingConversations,
       search,

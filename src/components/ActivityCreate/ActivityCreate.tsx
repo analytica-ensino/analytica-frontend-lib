@@ -45,6 +45,27 @@ import {
 } from '../EbookAttachment';
 import type { AttachableEbook } from '../../types/ebookAttachment';
 import { useModules } from '../../hooks/useModules';
+import { createUseQuestionsList } from '../../hooks/useQuestionsList';
+import { useAuthStore } from '../../store/authStore';
+import type { ActivityFiltersLabels } from '../../types/activityFilters';
+import {
+  AI_ASSISTANT_CONTEXT,
+  type AiAssistantMessage,
+} from '../../types/aiAssistant';
+import { AiAssistantProvider } from '../AiAssistant/AiAssistantProvider';
+import {
+  AiAssistantButton,
+  AiAssistantPanel,
+} from '../AiAssistant/AiAssistantPanel';
+import { ActivityAssistantComposer } from './components/ActivityAssistantComposer';
+import {
+  ACTIVITY_ASSISTANT_WELCOME,
+  ACTIVITY_PREVIEW_EMPTY_WITH_AI,
+  applyActivityProposal,
+  buildActivityAssistantState,
+  getActivityAssistantBlockedReason,
+  getQuestionSubjectIds,
+} from './activityAssistant.utils';
 import Menu, { MenuContent, MenuItem } from '../Menu/Menu';
 import { ArticleIcon } from '@phosphor-icons/react/dist/csr/Article';
 import { TextAlignLeftIcon } from '@phosphor-icons/react/dist/csr/TextAlignLeft';
@@ -260,8 +281,15 @@ const CreateActivity = ({
   const hasAppliedInitialFiltersRef = useRef(false);
 
   // Books attached to the activity ("Livro da aula", AE-3325), only with the
-  // ebooks module on.
-  const { hasEbooks } = useModules();
+  // ebooks module on. The AI assistant builds it too, only with its own
+  // flag on (AE-3409).
+  const { hasEbooks, hasAiActivityCreation } = useModules();
+  const [isAssistantOpen, setIsAssistantOpen] = useState(false);
+  const [filterLabels, setFilterLabels] =
+    useState<ActivityFiltersLabels | null>(null);
+  const userName = useAuthStore((state) => state.user?.name ?? null);
+  const useQuestionsList = createUseQuestionsList(apiClient);
+  const { fetchQuestionsByIds } = useQuestionsList();
   const [ebooks, setEbooks] = useState<AttachableEbook[]>([]);
   const [isEbookPickerOpen, setIsEbookPickerOpen] = useState(false);
   const lastSavedEbooksRef = useRef<AttachableEbook[]>([]);
@@ -1037,6 +1065,119 @@ const CreateActivity = ({
   );
 
   /**
+   * The activity on screen for each question of the assistant (AE-3409): read
+   * when the question is sent, so it carries what the person did by hand too
+   */
+  const assistantScreenRef = useRef({ draftId, questions, draftFilters });
+  assistantScreenRef.current = { draftId, questions, draftFilters };
+  const getAssistantActivityState = useCallback(
+    () =>
+      buildActivityAssistantState({
+        activityType: activityCategory,
+        draftId: assistantScreenRef.current.draftId,
+        questions: assistantScreenRef.current.questions,
+        filters: assistantScreenRef.current.draftFilters,
+      }),
+    [activityCategory]
+  );
+
+  /**
+   * Puts what an answer proposes into the preview (AE-3410): swapped
+   * questions keep their place, added ones go the way of "Adicionar
+   * automaticamente". Nothing is sent to the students. The panel waits for
+   * it, and shows the answer with only what really entered the preview.
+   */
+  const handleAssistantAnswer = useCallback(
+    async (answer: AiAssistantMessage): Promise<AiAssistantMessage> => {
+      const proposal = answer.activityProposal;
+      if (!proposal) return answer;
+      const ids = [
+        ...proposal.add,
+        ...proposal.replace.map(({ inQuestionId }) => inQuestionId),
+      ];
+      if (ids.length === 0) return answer;
+      const loaded = await fetchQuestionsByIds(ids);
+      const incoming = new Map<string, PreviewQuestion>();
+      loaded.forEach((question) => {
+        try {
+          incoming.set(question.id, convertQuestionToPreview(question));
+        } catch {
+          // A question that cannot be shown stays out, as in handleAddQuestion
+        }
+      });
+      // The preview as it is now: the person may have changed it meanwhile
+      const { questions: next, applied } = applyActivityProposal(
+        assistantScreenRef.current.questions,
+        proposal,
+        incoming
+      );
+      const shown = { ...answer, activityProposal: applied };
+      const entered = new Set([
+        ...applied.add,
+        ...applied.replace.map(({ inQuestionId }) => inQuestionId),
+      ]);
+      if (entered.size === 0) {
+        addToast({
+          title: 'Não foi possível colocar as questões na atividade',
+          description: 'Peça de novo ao assistente.',
+          action: 'warning',
+          position: 'top-right',
+        });
+        return shown;
+      }
+      setQuestions(next);
+      // The draft only saves with a subject. The filters are read now, not
+      // before the search: what the person selected meanwhile stays, and a
+      // subject of theirs is never replaced, only applied
+      const filters = useQuestionFiltersStore.getState();
+      if (!hasRequiredSubjectIds(filters.appliedFilters?.subjectIds)) {
+        const draft = filters.draftFilters;
+        let subjectIds = draft?.subjectIds ?? [];
+        if (!hasRequiredSubjectIds(subjectIds)) {
+          subjectIds = getQuestionSubjectIds(
+            loaded.filter((question) => entered.has(question.id))
+          );
+          if (subjectIds.length > 0) {
+            filters.setDraftFilters({
+              types: [],
+              bankIds: [],
+              yearIds: [],
+              topicIds: [],
+              subtopicIds: [],
+              contentIds: [],
+              ...draft,
+              subjectIds,
+            });
+          }
+        }
+        if (hasRequiredSubjectIds(subjectIds)) filters.applyFilters();
+      }
+      setSelectedView('preview');
+      return shown;
+    },
+    [fetchQuestionsByIds, addToast]
+  );
+
+  /**
+   * The assistant takes no question over a preview or a filter past its
+   * limit: the person is told before sending, and nothing is trimmed
+   */
+  const assistantBlockedReason = useMemo(
+    () =>
+      hasAiActivityCreation
+        ? getActivityAssistantBlockedReason(
+            buildActivityAssistantState({
+              activityType: activityCategory,
+              draftId,
+              questions,
+              filters: draftFilters,
+            })
+          )
+        : null,
+    [hasAiActivityCreation, activityCategory, draftId, questions, draftFilters]
+  );
+
+  /**
    * Load categories data from API and transform to CategoryConfig format
    */
   const handleLoadCategoriesData = useCallback(async () => {
@@ -1229,6 +1370,18 @@ const CreateActivity = ({
   // teacher applied since.
   const showEbookPicker = hasEbooks && isEbookPickerOpen;
 
+  // With the assistant open the page keeps the tabs of a small screen: the
+  // panel takes the right of it (Figma, AE-3409)
+  const showAssistant = hasAiActivityCreation && isAssistantOpen;
+  const useTabsLayout = isSmallScreen || showAssistant;
+  const isExam = enableExamMode || isInPersonExam;
+  const previewEmptyDescription = hasAiActivityCreation
+    ? ACTIVITY_PREVIEW_EMPTY_WITH_AI
+    : undefined;
+  const onFilterLabelsChange = hasAiActivityCreation
+    ? setFilterLabels
+    : undefined;
+
   const ebooksSection = hasEbooks ? (
     <LessonEbooksSection
       ebooks={ebooks}
@@ -1240,231 +1393,285 @@ const CreateActivity = ({
     />
   ) : undefined;
 
-  return (
-    <>
-      {showEbookPicker && (
-        <EbookPicker
-          apiClient={apiClient}
-          target="activity"
-          initialSelected={ebooks}
-          onBack={() => setIsEbookPickerOpen(false)}
-          onConfirm={(selected) => {
-            setEbooks(selected);
-            setIsEbookPickerOpen(false);
-          }}
-        />
-      )}
-      <div
-        data-testid="create-activity-page"
-        className={cn(
-          'flex-col w-full h-full overflow-hidden p-4 bg-background min-[1200px]:p-5',
-          showEbookPicker ? 'hidden' : 'flex'
-        )}
-      >
-        {/* Header Section */}
-        <ActivityCreateHeader
-          activity={activity || undefined}
-          activityType={activityType}
-          lastSavedAt={lastSavedAt}
-          isSaving={isSaving}
-          questionsCount={questions.length}
-          onSaveModel={handleSaveModel}
-          onSendActivity={handleOpenSendModal}
-          onBack={handleBack}
-          isRecommendedLessonMode={isRecommendedLessonMode}
-          onLessonPreview={handleLessonPreview}
-          onAddActivity={handleAddActivityToLesson}
-          enableExamMode={enableExamMode || isInPersonExam}
-        />
+  const ebookPicker = showEbookPicker && (
+    <EbookPicker
+      apiClient={apiClient}
+      target="activity"
+      initialSelected={ebooks}
+      onBack={() => setIsEbookPickerOpen(false)}
+      onConfirm={(selected) => {
+        setEbooks(selected);
+        setIsEbookPickerOpen(false);
+      }}
+    />
+  );
 
-        {/* Builder tabs — in-person booklets also carry an essay theme */}
-        {showEssayTab && (
-          <div className="flex-shrink-0 border-b border-border-100 mb-4">
-            {/* The menu2 variant makes both the list and its items `w-full`, so
+  const page = (
+    <div
+      data-testid="create-activity-page"
+      className={cn(
+        'flex-col w-full h-full overflow-hidden p-4 bg-background min-[1200px]:p-5',
+        hasAiActivityCreation && 'min-w-0 flex-1',
+        showEbookPicker ? 'hidden' : 'flex'
+      )}
+    >
+      {/* Header Section */}
+      <ActivityCreateHeader
+        activity={activity || undefined}
+        activityType={activityType}
+        lastSavedAt={lastSavedAt}
+        isSaving={isSaving}
+        questionsCount={questions.length}
+        onSaveModel={handleSaveModel}
+        onSendActivity={handleOpenSendModal}
+        onBack={handleBack}
+        isRecommendedLessonMode={isRecommendedLessonMode}
+        onLessonPreview={handleLessonPreview}
+        onAddActivity={handleAddActivityToLesson}
+        enableExamMode={enableExamMode || isInPersonExam}
+        withAi={hasAiActivityCreation}
+        compact={showAssistant}
+        titleAction={
+          hasAiActivityCreation ? (
+            <AiAssistantButton label="Criar com IA" size="small" />
+          ) : undefined
+        }
+      />
+
+      {/* Builder tabs — in-person booklets also carry an essay theme */}
+      {showEssayTab && (
+        <div className="flex-shrink-0 border-b border-border-100 mb-4">
+          {/* The menu2 variant makes both the list and its items `w-full`, so
               the underline would span half the page. Shrink-wrapping from the
               outside keeps each tab as wide as its label, while the divider
               above still runs the full width. */}
-            <div className="w-fit">
-              <Menu
-                defaultValue="questions"
-                value={activeTab}
-                onValueChange={(value) =>
-                  setActiveTab(value as 'questions' | 'essay')
-                }
-                variant="menu2"
-                className="bg-transparent shadow-none px-0"
-              >
-                <MenuContent variant="menu2">
-                  <MenuItem
-                    value="questions"
-                    variant="menu2"
-                    data-testid="tab-questions"
-                  >
-                    <ArticleIcon size={18} aria-hidden />
-                    Questões
-                  </MenuItem>
-                  <MenuItem
-                    value="essay"
-                    variant="menu2"
-                    data-testid="tab-essay"
-                  >
-                    <TextAlignLeftIcon size={18} aria-hidden />
-                    Redação
-                  </MenuItem>
-                </MenuContent>
-              </Menu>
-            </div>
+          <div className="w-fit">
+            <Menu
+              defaultValue="questions"
+              value={activeTab}
+              onValueChange={(value) =>
+                setActiveTab(value as 'questions' | 'essay')
+              }
+              variant="menu2"
+              className="bg-transparent shadow-none px-0"
+            >
+              <MenuContent variant="menu2">
+                <MenuItem
+                  value="questions"
+                  variant="menu2"
+                  data-testid="tab-questions"
+                >
+                  <ArticleIcon size={18} aria-hidden />
+                  Questões
+                </MenuItem>
+                <MenuItem value="essay" variant="menu2" data-testid="tab-essay">
+                  <TextAlignLeftIcon size={18} aria-hidden />
+                  Redação
+                </MenuItem>
+              </MenuContent>
+            </Menu>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* Main Content */}
-        {showEssayTab && activeTab === 'essay' && (
-          <EssayThemePicker
+      {/* Main Content */}
+      {showEssayTab && activeTab === 'essay' && (
+        <EssayThemePicker
+          apiClient={apiClient}
+          selectedTheme={essayTheme}
+          onSelectTheme={setEssayTheme}
+          onRemoveTheme={() => setEssayTheme(null)}
+        />
+      )}
+
+      {showQuestionsTab &&
+        (useTabsLayout ? (
+          <SmallScreenLayout
             apiClient={apiClient}
-            selectedTheme={essayTheme}
-            onSelectTheme={setEssayTheme}
-            onRemoveTheme={() => setEssayTheme(null)}
+            institutionId={institutionId}
+            isDark={isDark}
+            selectedView={selectedView}
+            onViewChange={setSelectedView}
+            initialFiltersData={initialFiltersData}
+            onFiltersChange={handleFiltersChange}
+            onApplyFilters={handleApplyFilters}
+            onClearFilters={handleClearFilters}
+            onAddQuestion={handleAddQuestion}
+            addedQuestionIds={addedQuestionIds}
+            enableExamMode={enableExamMode || isInPersonExam}
+            isInPersonExam={isInPersonExam}
+            loadingInitialQuestions={loadingInitialQuestions}
+            questions={questions}
+            onRemoveAll={handleRemoveAll}
+            onRemoveQuestion={handleRemoveQuestion}
+            onReorder={handleReorder}
+            filtersKey={filtersKey}
+            previewExtra={ebooksSection}
+            previewEmptyDescription={previewEmptyDescription}
+            onFilterLabelsChange={onFilterLabelsChange}
           />
-        )}
+        ) : (
+          <DesktopLayout
+            apiClient={apiClient}
+            institutionId={institutionId}
+            isDark={isDark}
+            initialFiltersData={initialFiltersData}
+            draftFilters={draftFilters}
+            onFiltersChange={handleFiltersChange}
+            onApplyFilters={handleApplyFilters}
+            onClearFilters={handleClearFilters}
+            onAddQuestion={handleAddQuestion}
+            addedQuestionIds={addedQuestionIds}
+            enableExamMode={enableExamMode || isInPersonExam}
+            isInPersonExam={isInPersonExam}
+            loadingInitialQuestions={loadingInitialQuestions}
+            questions={questions}
+            onRemoveAll={handleRemoveAll}
+            onRemoveQuestion={handleRemoveQuestion}
+            onReorder={handleReorder}
+            filtersKey={filtersKey}
+            previewExtra={ebooksSection}
+            previewEmptyDescription={previewEmptyDescription}
+            onFilterLabelsChange={onFilterLabelsChange}
+          />
+        ))}
 
-        {showQuestionsTab &&
-          (isSmallScreen ? (
-            <SmallScreenLayout
-              apiClient={apiClient}
-              institutionId={institutionId}
-              isDark={isDark}
-              selectedView={selectedView}
-              onViewChange={setSelectedView}
-              initialFiltersData={initialFiltersData}
-              onFiltersChange={handleFiltersChange}
-              onApplyFilters={handleApplyFilters}
-              onClearFilters={handleClearFilters}
-              onAddQuestion={handleAddQuestion}
-              addedQuestionIds={addedQuestionIds}
-              enableExamMode={enableExamMode || isInPersonExam}
-              isInPersonExam={isInPersonExam}
-              loadingInitialQuestions={loadingInitialQuestions}
-              questions={questions}
-              onRemoveAll={handleRemoveAll}
-              onRemoveQuestion={handleRemoveQuestion}
-              onReorder={handleReorder}
-              filtersKey={filtersKey}
-              previewExtra={ebooksSection}
-            />
+      {/* Save Activity Model Modal */}
+      <SaveActivityModelModal
+        isOpen={isSaveModelModalOpen}
+        onClose={() => setIsSaveModelModalOpen(false)}
+        onConfirm={handleConfirmSaveModel}
+        isLoading={isSavingModel}
+      />
+
+      {/* Send Activity Modal */}
+      <SendActivityModal
+        isOpen={isSendModalOpen}
+        onClose={() => setIsSendModalOpen(false)}
+        onSubmit={handleSendActivity}
+        categories={categories}
+        onCategoriesChange={handleCategoriesChange}
+        isLoading={isSendingActivity}
+        enableExamMode={enableExamMode || isInPersonExam}
+        isInPersonExam={isInPersonExam}
+        recipientWarning={recipientWarning}
+        onError={(error) => {
+          console.error('Erro ao enviar atividade:', error);
+          const errorMessage =
+            error instanceof Error
+              ? error.message
+              : 'Erro ao enviar atividade. Por favor, tente novamente.';
+          addToast({
+            title: 'Erro ao enviar atividade',
+            description: errorMessage,
+            variant: 'solid',
+            action: 'warning',
+            position: 'top-right',
+          });
+        }}
+      />
+
+      {/* Lesson Preview Modal */}
+      <Modal
+        isOpen={isLessonPreviewModalOpen}
+        onClose={() => setIsLessonPreviewModalOpen(false)}
+        title="Prévia da aula recomendada"
+        size="sm"
+        footer={
+          <Button onClick={() => setIsLessonPreviewModalOpen(false)}>OK</Button>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {isLoadingPreviewLessons ? (
+            <div className="flex flex-col gap-3">
+              <SkeletonText className="h-4 w-32" />
+              <SkeletonText className="h-14 w-full" />
+              <SkeletonText className="h-14 w-full" />
+            </div>
           ) : (
-            <DesktopLayout
-              apiClient={apiClient}
-              institutionId={institutionId}
-              isDark={isDark}
-              initialFiltersData={initialFiltersData}
-              draftFilters={draftFilters}
-              onFiltersChange={handleFiltersChange}
-              onApplyFilters={handleApplyFilters}
-              onClearFilters={handleClearFilters}
-              onAddQuestion={handleAddQuestion}
-              addedQuestionIds={addedQuestionIds}
-              enableExamMode={enableExamMode || isInPersonExam}
-              isInPersonExam={isInPersonExam}
-              loadingInitialQuestions={loadingInitialQuestions}
-              questions={questions}
-              onRemoveAll={handleRemoveAll}
-              onRemoveQuestion={handleRemoveQuestion}
-              onReorder={handleReorder}
-              filtersKey={filtersKey}
-              previewExtra={ebooksSection}
-            />
-          ))}
-
-        {/* Save Activity Model Modal */}
-        <SaveActivityModelModal
-          isOpen={isSaveModelModalOpen}
-          onClose={() => setIsSaveModelModalOpen(false)}
-          onConfirm={handleConfirmSaveModel}
-          isLoading={isSavingModel}
-        />
-
-        {/* Send Activity Modal */}
-        <SendActivityModal
-          isOpen={isSendModalOpen}
-          onClose={() => setIsSendModalOpen(false)}
-          onSubmit={handleSendActivity}
-          categories={categories}
-          onCategoriesChange={handleCategoriesChange}
-          isLoading={isSendingActivity}
-          enableExamMode={enableExamMode || isInPersonExam}
-          isInPersonExam={isInPersonExam}
-          recipientWarning={recipientWarning}
-          onError={(error) => {
-            console.error('Erro ao enviar atividade:', error);
-            const errorMessage =
-              error instanceof Error
-                ? error.message
-                : 'Erro ao enviar atividade. Por favor, tente novamente.';
-            addToast({
-              title: 'Erro ao enviar atividade',
-              description: errorMessage,
-              variant: 'solid',
-              action: 'warning',
-              position: 'top-right',
-            });
-          }}
-        />
-
-        {/* Lesson Preview Modal */}
-        <Modal
-          isOpen={isLessonPreviewModalOpen}
-          onClose={() => setIsLessonPreviewModalOpen(false)}
-          title="Prévia da aula recomendada"
-          size="sm"
-          footer={
-            <Button onClick={() => setIsLessonPreviewModalOpen(false)}>
-              OK
-            </Button>
-          }
-        >
-          <div className="flex flex-col gap-3">
-            {isLoadingPreviewLessons ? (
-              <div className="flex flex-col gap-3">
-                <SkeletonText className="h-4 w-32" />
-                <SkeletonText className="h-14 w-full" />
-                <SkeletonText className="h-14 w-full" />
-              </div>
-            ) : (
-              <>
-                <Text size="sm" className="text-text-500">
-                  {previewLessons.length} aula
-                  {previewLessons.length === 1 ? '' : 's'} adicionada
-                  {previewLessons.length === 1 ? '' : 's'}
-                </Text>
-                <div className="flex flex-col gap-2">
-                  {previewLessons.map((lesson) => (
-                    <div
-                      key={lesson.id}
-                      className="flex items-center justify-between p-4 border border-border-200 rounded-lg"
+            <>
+              <Text size="sm" className="text-text-500">
+                {previewLessons.length} aula
+                {previewLessons.length === 1 ? '' : 's'} adicionada
+                {previewLessons.length === 1 ? '' : 's'}
+              </Text>
+              <div className="flex flex-col gap-2">
+                {previewLessons.map((lesson) => (
+                  <div
+                    key={lesson.id}
+                    className="flex items-center justify-between p-4 border border-border-200 rounded-lg"
+                  >
+                    <Text
+                      size="sm"
+                      className="text-text-700 truncate flex-1 mr-2"
                     >
-                      <Text
-                        size="sm"
-                        className="text-text-700 truncate flex-1 mr-2"
-                      >
-                        {lesson.videoTitle || lesson.title || 'Aula sem título'}
-                      </Text>
-                      <MonitorPlayIcon
-                        size={20}
-                        className="text-text-400 flex-shrink-0"
-                      />
-                    </div>
-                  ))}
-                  {previewLessons.length === 0 && (
-                    <Text size="sm" className="text-text-500 text-center py-4">
-                      Nenhuma aula adicionada ainda.
+                      {lesson.videoTitle || lesson.title || 'Aula sem título'}
                     </Text>
-                  )}
-                </div>
-              </>
+                    <MonitorPlayIcon
+                      size={20}
+                      className="text-text-400 flex-shrink-0"
+                    />
+                  </div>
+                ))}
+                {previewLessons.length === 0 && (
+                  <Text size="sm" className="text-text-500 text-center py-4">
+                    Nenhuma aula adicionada ainda.
+                  </Text>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      </Modal>
+    </div>
+  );
+
+  if (!hasAiActivityCreation) {
+    return (
+      <>
+        {ebookPicker}
+        {page}
+      </>
+    );
+  }
+
+  return (
+    <>
+      {ebookPicker}
+      <AiAssistantProvider
+        apiClient={apiClient}
+        context={AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE}
+        getActivityState={getAssistantActivityState}
+        onAnswer={handleAssistantAnswer}
+        onOpenChange={setIsAssistantOpen}
+        blockedReason={assistantBlockedReason}
+      >
+        <div
+          className={cn(
+            'w-full h-full overflow-hidden',
+            showEbookPicker ? 'hidden' : 'flex'
+          )}
+        >
+          {page}
+          <AiAssistantPanel
+            userName={userName}
+            isManager={false}
+            suggestions={[]}
+            welcomeDescription={ACTIVITY_ASSISTANT_WELCOME}
+            renderComposer={(state) => (
+              <ActivityAssistantComposer
+                // A new conversation starts over: chips, insight and prompt
+                key={String(state.isNewConversation)}
+                apiClient={apiClient}
+                state={state}
+                isExam={isExam}
+                filterLabels={filterLabels}
+                subjectIds={draftFilters?.subjectIds ?? []}
+              />
             )}
-          </div>
-        </Modal>
-      </div>
+          />
+        </div>
+      </AiAssistantProvider>
     </>
   );
 };

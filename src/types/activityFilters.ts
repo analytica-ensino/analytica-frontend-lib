@@ -15,6 +15,21 @@ export interface ActivityFiltersData {
 }
 
 /**
+ * The names of what is selected in the question filter, for a sentence that
+ * says it (the prompt of "Criar atividade" with AI, AE-3409)
+ */
+export interface ActivityFiltersLabels {
+  types: QUESTION_TYPE[];
+  banks: string[];
+  /** Only the years picked; a bank alone means all of its years */
+  years: string[];
+  subjects: string[];
+  topics: string[];
+  subtopics: string[];
+  contents: string[];
+}
+
+/**
  * Bank interface for vestibular banks
  */
 export interface Bank {

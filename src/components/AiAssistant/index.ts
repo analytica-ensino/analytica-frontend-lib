@@ -9,6 +9,7 @@ export {
   AiAssistantButton,
   type AiAssistantPanelProps,
   type AiAssistantButtonProps,
+  type AiAssistantComposerState,
 } from './AiAssistantPanel';
 export { AiAssistantAnswer } from './AiAssistantAnswer';
 export {

@@ -2,10 +2,12 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AiAssistantAnswer } from './AiAssistantAnswer';
 import {
+  AI_ASSISTANT_CONTEXT,
   AI_ASSISTANT_MESSAGE_STATUS,
   AI_ASSISTANT_ROLE,
   type AiAssistantMessage,
 } from '../../types/aiAssistant';
+import { AI_ASSISTANT_ACTIVITY_FAILED_MESSAGE } from './aiAssistantApi';
 
 const answer = (
   overrides: Partial<AiAssistantMessage> = {}
@@ -190,5 +192,293 @@ describe('AiAssistantAnswer without enough data (AE-3399)', () => {
     // The text is not in the title's row: it starts under the icon
     expect(title.parentElement).not.toContainElement(text);
     expect(screen.getByText(/Resposta gerada por IA/)).toBeInTheDocument();
+  });
+});
+
+describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
+  const ACTIVITY = AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE;
+  const activityAnswer = (overrides: Partial<AiAssistantMessage> = {}) =>
+    answer({ actionPlanDraft: null, content: 'Pronto.', ...overrides });
+
+  it('confirms the questions added and sends the adjustment picked', async () => {
+    const onQuickReply = jest.fn();
+    render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          activityProposal: { add: ['q-1', 'q-2'], replace: [] },
+        })}
+        context={ACTIVITY}
+        onQuickReply={onQuickReply}
+      />
+    );
+    const card = screen.getByTestId('ai-assistant-activity-added');
+    expect(card).toHaveTextContent(
+      'As questões foram adicionadas à atividade!'
+    );
+    expect(card).toHaveTextContent(
+      'Gostaria de fazer algum ajuste nas questões?'
+    );
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Questões mais difíceis' })
+    );
+    expect(onQuickReply).toHaveBeenCalledWith('Questões mais difíceis');
+    expect(
+      screen.queryByTestId('ai-assistant-activity-replaced')
+    ).not.toBeInTheDocument();
+  });
+
+  it('shows the adjustment answered as picked, and spent', () => {
+    render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          activityProposal: { add: ['q-1'], replace: [] },
+        })}
+        context={ACTIVITY}
+        onQuickReply={jest.fn()}
+        reply="Trocar questão"
+      />
+    );
+    expect(
+      screen.getByText('A questão foi adicionada à atividade!')
+    ).toBeInTheDocument();
+    const picked = screen.getByRole('button', { name: 'Trocar questão' });
+    expect(picked).toHaveAttribute('aria-pressed', 'true');
+    expect(picked).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'Questões mais difíceis' })
+    ).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('confirms the questions swapped', () => {
+    const { rerender } = render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          activityProposal: {
+            add: [],
+            replace: [{ outQuestionId: 'q-3', inQuestionId: 'q-9' }],
+          },
+        })}
+        context={ACTIVITY}
+      />
+    );
+    expect(
+      screen.getByTestId('ai-assistant-activity-replaced')
+    ).toHaveTextContent('A questão foi alterada na atividade!');
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          activityProposal: {
+            add: [],
+            replace: [
+              { outQuestionId: 'q-3', inQuestionId: 'q-9' },
+              { outQuestionId: 'q-4', inQuestionId: 'q-8' },
+            ],
+          },
+        })}
+        context={ACTIVITY}
+      />
+    );
+    expect(
+      screen.getByText('As questões foram alteradas na atividade!')
+    ).toBeInTheDocument();
+  });
+
+  it('shows nothing applied for an empty proposal or in the reports', () => {
+    const message = activityAnswer({
+      activityProposal: { add: [], replace: [] },
+    });
+    const { rerender } = render(
+      <AiAssistantAnswer message={message} context={ACTIVITY} />
+    );
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+    rerender(
+      <AiAssistantAnswer
+        message={{
+          ...message,
+          activityProposal: { add: ['q-1'], replace: [] },
+        }}
+      />
+    );
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+  });
+
+  it('gives the reason of missing data and takes the alternative with "Sim"', async () => {
+    const onQuickReply = jest.fn();
+    const message = activityAnswer({
+      insufficientData: true,
+      content:
+        'Existem questões da banca Analytica. Gostaria de trocar a banca?',
+    });
+    const { rerender } = render(
+      <AiAssistantAnswer
+        message={message}
+        context={ACTIVITY}
+        onQuickReply={onQuickReply}
+      />
+    );
+    const notice = screen.getByTestId('ai-assistant-insufficient-data');
+    expect(notice).toHaveTextContent('Não encontrei dados suficientes');
+    expect(notice).toHaveTextContent('Gostaria de trocar a banca?');
+    expect(notice).not.toHaveTextContent('Ainda não há resultados cadastrados');
+    await userEvent.click(within(notice).getByRole('button', { name: 'Sim' }));
+    expect(onQuickReply).toHaveBeenCalledWith('Sim');
+
+    rerender(
+      <AiAssistantAnswer
+        message={message}
+        context={ACTIVITY}
+        onQuickReply={onQuickReply}
+        reply="Sim"
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Sim' })).toBeDisabled();
+  });
+
+  it('offers no "Sim" when the reason asks nothing', () => {
+    render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          insufficientData: true,
+          content: 'Não há questões desse tema.',
+        })}
+        context={ACTIVITY}
+        onQuickReply={jest.fn()}
+      />
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Sim' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('sends the topics picked together and shows their sources', async () => {
+    const onQuickReply = jest.fn();
+    const message = activityAnswer({
+      insufficientData: true,
+      content: 'Gostaria de criar a atividade com quais desses outros temas?',
+      themeSuggestions: {
+        themeOptions: [
+          { id: 't-1', level: 'TOPIC', text: 'Frações' },
+          { id: 't-2', level: 'TOPIC', text: 'Razão' },
+          { id: 't-3', level: 'CONTENT', text: 'Porcentagem' },
+        ],
+        sources: [
+          {
+            themeId: 't-1',
+            className: '3º ano A',
+            data: '20 estudantes erraram questões sobre Frações',
+            activityTitles: ['Atividade 1', 'Atividade 2'],
+            consultedAt: 'x',
+          },
+          {
+            themeId: 't-2',
+            className: '3º ano A',
+            data: '',
+            activityTitles: [],
+            consultedAt: '2026-12-11T03:00:00.000Z',
+          },
+        ],
+      },
+    });
+    const { rerender } = render(
+      <AiAssistantAnswer
+        message={message}
+        context={ACTIVITY}
+        onQuickReply={onQuickReply}
+      />
+    );
+    // A question, but the topics answer it: no "Sim"
+    expect(
+      screen.queryByRole('button', { name: 'Sim' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Crie com temas selecionados' })
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Porcentagem' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Frações' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Porcentagem' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Razão' }));
+    expect(screen.getByRole('button', { name: 'Frações' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Crie com temas selecionados' })
+    );
+    expect(onQuickReply).toHaveBeenCalledWith(
+      'Crie com temas selecionados: Frações e Razão.'
+    );
+
+    const sources = screen.getByRole('button', { name: 'Fontes usadas' });
+    expect(sources).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await userEvent.click(sources);
+    const rows = within(screen.getByRole('table')).getAllByRole('row');
+    expect(rows[1]).toHaveTextContent(
+      '20 estudantes erraram questões sobre FraçõesAtividade 1, Atividade 2—'
+    );
+    expect(rows[2]).toHaveTextContent('——');
+    await userEvent.click(sources);
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+
+    rerender(
+      <AiAssistantAnswer
+        message={message}
+        context={ACTIVITY}
+        onQuickReply={onQuickReply}
+        reply="Crie com temas selecionados: Frações e Razão."
+      />
+    );
+    expect(screen.getByRole('button', { name: 'Razão' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    );
+    expect(screen.getByRole('button', { name: 'Porcentagem' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+    expect(screen.getByRole('button', { name: 'Razão' })).toBeDisabled();
+  });
+
+  it('keeps the sources of the reports when no topic was suggested', () => {
+    render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          sources: [
+            {
+              tool: 'search_questions',
+              label: 'Banco de questões',
+              filtersLabel: 'Biologia',
+              dataUpdatedAt: '2026-12-11T03:00:00.000Z',
+            },
+          ],
+        })}
+        context={ACTIVITY}
+      />
+    );
+    expect(
+      screen.getByRole('button', { name: 'Fontes e filtros usados' })
+    ).toBeInTheDocument();
+  });
+
+  it('says the activity could not be generated', () => {
+    render(
+      <AiAssistantAnswer
+        message={activityAnswer({ failed: true, content: '' })}
+        context={ACTIVITY}
+        onRetry={jest.fn()}
+      />
+    );
+    const card = screen.getByTestId('ai-assistant-answer-error');
+    expect(card).toHaveTextContent('Não foi possível gerar a atividade');
+    expect(card).toHaveTextContent(AI_ASSISTANT_ACTIVITY_FAILED_MESSAGE);
   });
 });

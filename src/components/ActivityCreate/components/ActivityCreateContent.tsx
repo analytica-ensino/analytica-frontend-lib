@@ -23,6 +23,7 @@ import type {
   PreviewQuestion,
   QuestionActivity as Question,
 } from '../../..';
+import type { ActivityFiltersLabels } from '../../../types/activityFilters';
 
 interface LoadingSkeletonProps {
   className?: string;
@@ -75,6 +76,10 @@ interface SmallScreenLayoutProps {
    * see `ActivityListQuestions.institutionId`.
    */
   questionsInstitutionId?: string;
+  /** The empty preview's hint ("…ou o assistente de IA", AE-3409) */
+  previewEmptyDescription?: string;
+  /** The names selected in the filter, for the AI prompt (AE-3409) */
+  onFilterLabelsChange?: (labels: ActivityFiltersLabels) => void;
 }
 
 /**
@@ -102,6 +107,8 @@ export const SmallScreenLayout = ({
   filtersKey = 0,
   previewExtra,
   questionsInstitutionId,
+  previewEmptyDescription,
+  onFilterLabelsChange,
 }: SmallScreenLayoutProps) => (
   <div className="flex flex-col w-full flex-1 overflow-hidden gap-5 min-h-0">
     {/*
@@ -145,6 +152,7 @@ export const SmallScreenLayout = ({
           allowedQuestionTypes={
             isInPersonExam ? [QUESTION_TYPE.ALTERNATIVA] : undefined
           }
+          onSelectionLabelsChange={onFilterLabelsChange}
         />
       </div>
       {/*
@@ -236,6 +244,7 @@ export const SmallScreenLayout = ({
               onReorder={onReorder}
               isDark={isDark}
               className="h-full overflow-y-auto"
+              emptyDescription={previewEmptyDescription}
             >
               {previewExtra}
             </ActivityPreview>
@@ -269,6 +278,10 @@ interface DesktopLayoutProps {
   previewExtra?: ReactNode;
   /** See `SmallScreenLayoutProps.questionsInstitutionId`. */
   questionsInstitutionId?: string;
+  /** See `SmallScreenLayoutProps.previewEmptyDescription`. */
+  previewEmptyDescription?: string;
+  /** See `SmallScreenLayoutProps.onFilterLabelsChange`. */
+  onFilterLabelsChange?: (labels: ActivityFiltersLabels) => void;
 }
 
 /**
@@ -295,6 +308,8 @@ export const DesktopLayout = ({
   filtersKey = 0,
   previewExtra,
   questionsInstitutionId,
+  previewEmptyDescription,
+  onFilterLabelsChange,
 }: DesktopLayoutProps) => {
   const {
     containerRef,
@@ -333,6 +348,7 @@ export const DesktopLayout = ({
             allowedQuestionTypes={
               isInPersonExam ? [QUESTION_TYPE.ALTERNATIVA] : undefined
             }
+            onSelectionLabelsChange={onFilterLabelsChange}
           />
         </div>
         <div className="flex-shrink-0 grid grid-cols-2 gap-2">
@@ -388,6 +404,7 @@ export const DesktopLayout = ({
             onReorder={onReorder}
             isDark={isDark}
             className="h-full overflow-y-auto"
+            emptyDescription={previewEmptyDescription}
           >
             {previewExtra}
           </ActivityPreview>
