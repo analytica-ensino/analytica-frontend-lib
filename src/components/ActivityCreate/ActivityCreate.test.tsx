@@ -6347,7 +6347,7 @@ describe('CreateActivity', () => {
         screen.queryByTestId('activity-list-questions')
       ).not.toBeInTheDocument();
       expect(previewOrder()).toEqual(['question-q7', 'question-q8']);
-      expect(shown?.activityProposal).toEqual({
+      expect(shown?.appliedActivityProposal).toEqual({
         add: ['q7', 'q8'],
         replace: [],
       });
@@ -6374,7 +6374,7 @@ describe('CreateActivity', () => {
 
       expect(mockFetchQuestionsByIds).toHaveBeenCalledWith(['q9']);
       expect(previewOrder()).toEqual(['question-q9', 'question-q2']);
-      expect(shown?.activityProposal?.replace).toEqual([
+      expect(shown?.appliedActivityProposal?.replace).toEqual([
         { outQuestionId: 'q1', inQuestionId: 'q9' },
       ]);
       expect(mockSetDraftFilters).not.toHaveBeenCalled();
@@ -6389,7 +6389,10 @@ describe('CreateActivity', () => {
       );
 
       expect(previewOrder()).toEqual(['question-q7']);
-      expect(shown?.activityProposal).toEqual({ add: ['q7'], replace: [] });
+      expect(shown?.appliedActivityProposal).toEqual({
+        add: ['q7'],
+        replace: [],
+      });
       expect(mockAddToast).not.toHaveBeenCalled();
     });
 
@@ -6405,7 +6408,7 @@ describe('CreateActivity', () => {
           description: 'Peça de novo ao assistente.',
         })
       );
-      expect(shown?.activityProposal).toEqual({ add: [], replace: [] });
+      expect(shown?.appliedActivityProposal).toEqual({ add: [], replace: [] });
       expect(screen.queryAllByTestId(/^question-q/)).toHaveLength(0);
       expect(mockSetDraftFilters).not.toHaveBeenCalled();
     });
@@ -6449,7 +6452,10 @@ describe('CreateActivity', () => {
         ]);
 
         expect(previewOrder()).toEqual(['question-q1', 'question-q7']);
-        expect(shown?.activityProposal).toEqual({ add: ['q7'], replace: [] });
+        expect(shown?.appliedActivityProposal).toEqual({
+          add: ['q7'],
+          replace: [],
+        });
       });
 
       it('keeps a subject and a bank applied meanwhile', async () => {

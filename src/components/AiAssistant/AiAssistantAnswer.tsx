@@ -20,6 +20,7 @@ import {
   AI_ASSISTANT_FEEDBACK,
   type AiAssistantContextType,
   type AiAssistantFeedback,
+  type AiAssistantSendOptions,
   type AiAssistantMessage,
 } from '../../types/aiAssistant';
 import {
@@ -44,7 +45,7 @@ export interface AiAssistantAnswerProps {
    */
   context?: AiAssistantContextType;
   /** Sends a quick reply ("Sim", a topic, an adjustment) as the next question */
-  onQuickReply?: (text: string) => void;
+  onQuickReply?: (text: string, options?: AiAssistantSendOptions) => void;
   /** What the person answered next, once they did: the quick replies are spent */
   reply?: string;
   onRate?: (feedback: AiAssistantFeedback | null) => void;

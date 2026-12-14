@@ -1,7 +1,9 @@
 import {
   AI_ASSISTANT_MESSAGE_STATUS,
   AI_ASSISTANT_ROLE,
+  type AiAssistantActivityFilters,
   type AiAssistantMessage,
+  type AiAssistantThemeOption,
   type AiAssistantSource,
   type AiAssistantUsage,
 } from '../../types/aiAssistant';
@@ -278,4 +280,66 @@ export const getAiAssistantReplies = (
 export const formatAiAssistantList = (items: string[]): string => {
   if (items.length <= 1) return items.join('');
   return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+};
+
+/**
+ * The filters of the subject and topic levels (POST /questions/list): a
+ * topic picked replaces them all, since each one only narrows the one above
+ */
+const AI_ASSISTANT_KNOWLEDGE_FILTERS = [
+  'areaKnowledgeId',
+  'subjectId',
+  'topicId',
+  'subtopicId',
+  'contentId',
+] as const satisfies readonly (keyof AiAssistantActivityFilters)[];
+
+/**
+ * The filters a request of the topics picked searches with (AE-3410): each
+ * level gathers the ids of every topic, each once. A topic without filters
+ * (an older backend) adds nothing.
+ * @param {AiAssistantThemeOption[]} themes - The topics picked
+ * @returns {AiAssistantActivityFilters | null} The filters, or null when no topic has any
+ */
+export const combineAiAssistantThemeFilters = (
+  themes: AiAssistantThemeOption[]
+): AiAssistantActivityFilters | null => {
+  const combined: AiAssistantActivityFilters = {};
+  themes.forEach(({ filters }) => {
+    const levels: AiAssistantActivityFilters = filters ?? {};
+    AI_ASSISTANT_KNOWLEDGE_FILTERS.forEach((key) => {
+      const ids = levels[key];
+      if (!ids?.length) return;
+      combined[key] = [...new Set([...(combined[key] ?? []), ...ids])];
+    });
+  });
+  return Object.keys(combined).length > 0 ? combined : null;
+};
+
+/**
+ * The screen's filters with the subject and topic levels of a request in
+ * their place (AE-3410): type, bank and year stay as the person left them
+ * @param {AiAssistantActivityFilters} screen - The filters on screen
+ * @param {AiAssistantActivityFilters} knowledge - The levels of the request
+ * @returns {AiAssistantActivityFilters} The filters to send
+ */
+export const withAiAssistantKnowledgeFilters = (
+  screen: AiAssistantActivityFilters,
+  knowledge: AiAssistantActivityFilters
+): AiAssistantActivityFilters => {
+  const kept = Object.fromEntries(
+    Object.entries(screen).filter(
+      ([key]) =>
+        !(AI_ASSISTANT_KNOWLEDGE_FILTERS as readonly string[]).includes(key)
+    )
+  );
+  const levels = Object.fromEntries(
+    Object.entries(knowledge).filter(
+      ([key, ids]) =>
+        (AI_ASSISTANT_KNOWLEDGE_FILTERS as readonly string[]).includes(key) &&
+        Array.isArray(ids) &&
+        ids.length > 0
+    )
+  );
+  return { ...kept, ...levels };
 };

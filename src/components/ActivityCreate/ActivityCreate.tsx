@@ -1111,7 +1111,9 @@ const CreateActivity = ({
         proposal,
         incoming
       );
-      const shown = { ...answer, activityProposal: applied };
+      // The proposal stays as the backend sent it; what entered is recorded
+      // apart, and only that is confirmed on the answer
+      const shown = { ...answer, appliedActivityProposal: applied };
       const entered = new Set([
         ...applied.add,
         ...applied.replace.map(({ inQuestionId }) => inQuestionId),

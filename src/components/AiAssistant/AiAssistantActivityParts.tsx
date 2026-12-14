@@ -8,11 +8,14 @@ import Chips from '../Chips/Chips';
 import Text from '../Text/Text';
 import ChatbotContentRenderer from '../Chatbot/ChatbotContentRenderer';
 import type {
+  AiAssistantActivityProposal,
   AiAssistantMessage,
+  AiAssistantSendOptions,
   AiAssistantThemeOption,
   AiAssistantThemeSource,
 } from '../../types/aiAssistant';
 import {
+  combineAiAssistantThemeFilters,
   formatAiAssistantDataUpdatedAt,
   formatAiAssistantList,
 } from './aiAssistant.utils';
@@ -42,7 +45,10 @@ export const buildAiAssistantThemesReply = (topics: string[]): string =>
 /** What every quick reply of an answer shares */
 export interface AiAssistantQuickReplyProps {
   /** Sends the reply as the person's next question */
-  readonly onQuickReply?: (text: string) => void;
+  readonly onQuickReply?: (
+    text: string,
+    options?: AiAssistantSendOptions
+  ) => void;
   /** What the person answered next, once they did: the replies are spent */
   readonly reply?: string;
   /** While another question is on its way, or the month's limit is reached */
@@ -63,8 +69,10 @@ const canReply = ({
 
 /**
  * The suggested topics as chips of multiple choice and "Crie com temas
- * selecionados", which sends them together (AE-3410). Once answered, the
- * topics of the reply stay selected.
+ * selecionados", which sends them together (AE-3410): the names go in the
+ * text, and the filters of the topics (#1073) in place of the screen's
+ * subject and topic levels, so the search finds them even in another
+ * subject. Once answered, the topics of the reply stay selected.
  */
 const ThemePicker = ({
   themes,
@@ -79,6 +87,14 @@ const ThemePicker = ({
     reply === undefined
       ? picked.includes(theme.id)
       : reply.includes(theme.text);
+  const sendPicked = () => {
+    const chosen = themes.filter((theme) => picked.includes(theme.id));
+    const activityFilters = combineAiAssistantThemeFilters(chosen);
+    quickReply.onQuickReply?.(
+      buildAiAssistantThemesReply(chosen.map((theme) => theme.text)),
+      activityFilters ? { activityFilters } : undefined
+    );
+  };
   const toggle = (id: string) =>
     setPicked((current) =>
       current.includes(id)
@@ -105,15 +121,7 @@ const ThemePicker = ({
           variant="outline"
           size="small"
           className="self-end"
-          onClick={() =>
-            quickReply.onQuickReply?.(
-              buildAiAssistantThemesReply(
-                themes
-                  .filter((theme) => picked.includes(theme.id))
-                  .map((theme) => theme.text)
-              )
-            )
-          }
+          onClick={sendPicked}
         >
           {AI_ASSISTANT_THEMES_BUTTON}
         </Button>
@@ -195,16 +203,64 @@ const ResultTitle = ({ children }: { children: string }) => (
 );
 
 /**
+ * "1 questão" or "3 questões"
+ * @param {number} count - How many
+ * @returns {string} The count with its noun
+ */
+const countQuestions = (count: number): string =>
+  count === 1 ? '1 questão' : `${count} questões`;
+
+/**
+ * A proposal with no record of what entered the preview: a conversation
+ * reopened from the history (AE-3410). It is told as a suggestion, since the
+ * activity open now may not have those questions.
+ */
+const SuggestedProposal = ({
+  proposal,
+}: {
+  readonly proposal: AiAssistantActivityProposal;
+}) => {
+  const lines = [
+    proposal.add.length > 0 &&
+      `O assistente sugeriu ${countQuestions(proposal.add.length)} para a atividade.`,
+    proposal.replace.length > 0 &&
+      `O assistente sugeriu trocar ${countQuestions(proposal.replace.length)}.`,
+  ].filter(Boolean);
+  return (
+    <div
+      className="flex flex-col gap-1 rounded-xl border border-border-200 p-4"
+      data-testid="ai-assistant-activity-suggested"
+    >
+      <Text size="md" weight="bold" className="text-text-950">
+        {lines.join(' ')}
+      </Text>
+      <Text size="sm" className="text-text-700">
+        Confira na prévia as questões que estão na atividade.
+      </Text>
+    </div>
+  );
+};
+
+/**
  * What an answer put into the preview (AE-3410): the questions added, with
- * the adjustments to ask for next, and the questions swapped.
+ * the adjustments to ask for next, and the questions swapped. Only what the
+ * screen recorded as entered is confirmed; without that record (the history)
+ * the proposal shows as a suggestion.
  */
 export const AiAssistantActivityResult = ({
   message,
   ...quickReply
 }: AiAssistantQuickReplyProps & { readonly message: AiAssistantMessage }) => {
-  const proposal = message.activityProposal;
-  const added = proposal?.add.length ?? 0;
-  const replaced = proposal?.replace.length ?? 0;
+  const applied = message.appliedActivityProposal;
+  if (!applied) {
+    const proposal = message.activityProposal;
+    if (!proposal || proposal.add.length + proposal.replace.length === 0) {
+      return null;
+    }
+    return <SuggestedProposal proposal={proposal} />;
+  }
+  const added = applied.add.length;
+  const replaced = applied.replace.length;
   if (added === 0 && replaced === 0) return null;
   const enabled = canReply(quickReply);
   return (

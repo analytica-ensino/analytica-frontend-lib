@@ -376,6 +376,11 @@ test.describe('answers applied to the preview (AE-3410)', () => {
     page,
   }) => {
     await openPanel(page);
+    // The screen's own filters: the topics replace the subject, not the type
+    await page.getByRole('button', { name: 'Filtro de questões' }).click();
+    await pickSubject(page, 'Biologia');
+    await page.getByRole('button', { name: 'Alternativa' }).click();
+    await page.keyboard.press('Escape');
     await ask(page, 'Crie uma atividade sobre evolução.');
     const themes = page.getByTestId('ai-assistant-themes');
     await expect(themes).toBeVisible();
@@ -415,17 +420,29 @@ test.describe('answers applied to the preview (AE-3410)', () => {
       ]);
 
     await themes.getByRole('button', { name: 'Seleção natural' }).click();
-    await themes.getByRole('button', { name: 'Especiação' }).click();
+    await themes.getByRole('button', { name: 'Frações' }).click();
     await themes
       .getByRole('button', { name: 'Crie com temas selecionados' })
       .click();
     await expect(page.getByText('3 questões adicionadas')).toBeVisible();
-    expect((await readLog(page)).messages.at(-1)?.question).toBe(
-      'Crie com temas selecionados: Seleção natural e Especiação.'
+
+    // The filters of the topics (#1073) take the place of the subject and
+    // topic levels; the question type picked on screen stays
+    const [first, second] = (await readLog(page)).messages;
+    expect(second.question).toBe(
+      'Crie com temas selecionados: Seleção natural e Frações.'
     );
+    const { subjectId, ...screenRest } = first.activityState?.filters ?? {};
+    expect(subjectId).toEqual(['biologia']);
+    expect(screenRest.questionType).toEqual(['ALTERNATIVA']);
+    expect(second.activityState?.filters).toEqual({
+      ...screenRest,
+      subjectId: ['biologia', 'matematica'],
+      topicId: ['tema-selecao', 'tema-fracoes'],
+    });
     // Answered: the topics sent stay selected
     await expect(
-      themes.getByRole('button', { name: 'Especiação' })
+      themes.getByRole('button', { name: 'Frações' })
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(
       themes.getByRole('button', { name: 'Genética de populações' })
@@ -547,6 +564,36 @@ test.describe('a slow or failing search of the proposed questions (AE-3410)', ()
     await expect(page.getByText('1 questão adicionada')).toBeVisible();
     await expect(previewList(page)).toContainText(STATEMENTS.q1);
     await expect(previewList(page)).not.toContainText(STATEMENTS.q2);
+  });
+
+  test('tells the proposal of a reopened conversation as a suggestion', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await setBank(page, { missing: ['q-1', 'q-2', 'q-3'] });
+    await ask(page, 'Crie uma atividade sobre seleção natural.');
+    await expect(
+      page.getByText('Não foi possível colocar as questões na atividade')
+    ).toBeVisible();
+    await expect(page.getByTestId('ai-assistant-activity-added')).toHaveCount(
+      0
+    );
+
+    // The backend kept the proposal as the model made it
+    await page.getByRole('button', { name: 'Mostrar histórico' }).click();
+    await page
+      .getByRole('listitem')
+      .filter({ hasText: 'Conversa desta prévia' })
+      .getByRole('button')
+      .first()
+      .click();
+
+    await expect(
+      page.getByTestId('ai-assistant-activity-suggested')
+    ).toContainText('O assistente sugeriu 3 questões para a atividade.');
+    await expect(page.getByTestId('ai-assistant-activity-added')).toHaveCount(
+      0
+    );
   });
 });
 

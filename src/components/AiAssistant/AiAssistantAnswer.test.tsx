@@ -205,7 +205,7 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
     render(
       <AiAssistantAnswer
         message={activityAnswer({
-          activityProposal: { add: ['q-1', 'q-2'], replace: [] },
+          appliedActivityProposal: { add: ['q-1', 'q-2'], replace: [] },
         })}
         context={ACTIVITY}
         onQuickReply={onQuickReply}
@@ -231,7 +231,7 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
     render(
       <AiAssistantAnswer
         message={activityAnswer({
-          activityProposal: { add: ['q-1'], replace: [] },
+          appliedActivityProposal: { add: ['q-1'], replace: [] },
         })}
         context={ACTIVITY}
         onQuickReply={jest.fn()}
@@ -253,7 +253,7 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
     const { rerender } = render(
       <AiAssistantAnswer
         message={activityAnswer({
-          activityProposal: {
+          appliedActivityProposal: {
             add: [],
             replace: [{ outQuestionId: 'q-3', inQuestionId: 'q-9' }],
           },
@@ -271,7 +271,7 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
     rerender(
       <AiAssistantAnswer
         message={activityAnswer({
-          activityProposal: {
+          appliedActivityProposal: {
             add: [],
             replace: [
               { outQuestionId: 'q-3', inQuestionId: 'q-9' },
@@ -307,6 +307,66 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
     );
     expect(
       screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+  });
+
+  it('tells a proposal reopened from the history as a suggestion', () => {
+    const { rerender } = render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          activityProposal: { add: ['q-1', 'q-2'], replace: [] },
+        })}
+        context={ACTIVITY}
+        onQuickReply={jest.fn()}
+      />
+    );
+    const card = screen.getByTestId('ai-assistant-activity-suggested');
+    expect(card).toHaveTextContent(
+      'O assistente sugeriu 2 questões para a atividade.'
+    );
+    expect(card).toHaveTextContent(
+      'Confira na prévia as questões que estão na atividade.'
+    );
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: 'Questões mais difíceis' })
+    ).not.toBeInTheDocument();
+
+    rerender(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          activityProposal: {
+            add: ['q-1'],
+            replace: [{ outQuestionId: 'q-3', inQuestionId: 'q-9' }],
+          },
+        })}
+        context={ACTIVITY}
+      />
+    );
+    expect(
+      screen.getByTestId('ai-assistant-activity-suggested')
+    ).toHaveTextContent(
+      'O assistente sugeriu 1 questão para a atividade. O assistente sugeriu trocar 1 questão.'
+    );
+  });
+
+  it('confirms nothing when no proposed question entered the preview', () => {
+    render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          activityProposal: { add: ['q-1'], replace: [] },
+          appliedActivityProposal: { add: [], replace: [] },
+        })}
+        context={ACTIVITY}
+      />
+    );
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByTestId('ai-assistant-activity-suggested')
     ).not.toBeInTheDocument();
   });
 
@@ -358,16 +418,67 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('sends only the names of topics that come without filters', async () => {
+    const onQuickReply = jest.fn();
+    render(
+      <AiAssistantAnswer
+        message={activityAnswer({
+          insufficientData: true,
+          content: 'Quais temas?',
+          themeSuggestions: {
+            themeOptions: [{ id: 't-1', level: 'TOPIC', text: 'Frações' }],
+            sources: [],
+          },
+        })}
+        context={ACTIVITY}
+        onQuickReply={onQuickReply}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Frações' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Crie com temas selecionados' })
+    );
+    expect(onQuickReply).toHaveBeenCalledWith(
+      'Crie com temas selecionados: Frações.',
+      undefined
+    );
+  });
+
   it('sends the topics picked together and shows their sources', async () => {
     const onQuickReply = jest.fn();
     const message = activityAnswer({
       insufficientData: true,
       content: 'Gostaria de criar a atividade com quais desses outros temas?',
       themeSuggestions: {
+        // As #1073 sends them: each option with the filters that pick it
         themeOptions: [
-          { id: 't-1', level: 'TOPIC', text: 'Frações' },
-          { id: 't-2', level: 'TOPIC', text: 'Razão' },
-          { id: 't-3', level: 'CONTENT', text: 'Porcentagem' },
+          {
+            id: 't-1',
+            level: 'TOPIC',
+            text: 'Frações',
+            filters: { subjectId: ['matematica'], topicId: ['t-1'] },
+          },
+          {
+            id: 'st-2',
+            level: 'SUBTOPIC',
+            text: 'Razão',
+            filters: {
+              subjectId: ['matematica'],
+              topicId: ['t-9'],
+              subtopicId: ['st-2'],
+            },
+          },
+          {
+            id: 'c-3',
+            level: 'CONTENT',
+            text: 'Porcentagem',
+            filters: {
+              subjectId: ['matematica'],
+              topicId: ['t-9'],
+              subtopicId: ['st-2'],
+              contentId: ['c-3'],
+            },
+          },
         ],
         sources: [
           {
@@ -378,7 +489,7 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
             consultedAt: 'x',
           },
           {
-            themeId: 't-2',
+            themeId: 'st-2',
             className: '3º ano A',
             data: '',
             activityTitles: [],
@@ -413,8 +524,16 @@ describe('AiAssistantAnswer in "Criar atividade" (AE-3410)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Crie com temas selecionados' })
     );
+    // The filters of both topics go along, each id once
     expect(onQuickReply).toHaveBeenCalledWith(
-      'Crie com temas selecionados: Frações e Razão.'
+      'Crie com temas selecionados: Frações e Razão.',
+      {
+        activityFilters: {
+          subjectId: ['matematica'],
+          topicId: ['t-1', 't-9'],
+          subtopicId: ['st-2'],
+        },
+      }
     );
 
     const sources = screen.getByRole('button', { name: 'Fontes usadas' });

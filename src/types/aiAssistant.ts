@@ -120,6 +120,18 @@ export interface AiAssistantActivityProposal {
   replace: AiAssistantActivityReplacement[];
 }
 
+/**
+ * The question filters that pick a suggested topic (AE-3408), in the names of
+ * POST /questions/list. Each level only narrows the one above it, so the
+ * option carries the whole chain down to its own level.
+ */
+export interface AiAssistantThemeFilters {
+  subjectId: string[];
+  topicId: string[];
+  subtopicId?: string[];
+  contentId?: string[];
+}
+
 /** A topic the person can pick to build the activity on (AE-3408) */
 export interface AiAssistantThemeOption {
   /** Id of the topic, subtopic or content */
@@ -127,6 +139,8 @@ export interface AiAssistantThemeOption {
   /** TOPIC, SUBTOPIC or CONTENT */
   level: string;
   text: string;
+  /** What the request of the topics picked searches with */
+  filters?: AiAssistantThemeFilters;
 }
 
 /** One line of "Fontes usadas" of a suggested topic (AE-3408) */
@@ -167,6 +181,26 @@ export interface AiAssistantMessage {
   themeSuggestions?: AiAssistantThemeSuggestions | null;
   /** Front only: the answer could not be generated (502) */
   failed?: boolean;
+  /**
+   * Front only: what of `activityProposal` entered the preview when the
+   * answer arrived (AE-3410). Missing in a conversation reopened from the
+   * history, where the proposal is only a suggestion.
+   */
+  appliedActivityProposal?: AiAssistantActivityProposal;
+  /**
+   * Front only, on a question: the subject and topic levels it searched with
+   * in place of the screen's (topics picked), so a retry sends them again
+   */
+  activityFilters?: AiAssistantActivityFilters;
+}
+
+/** What a question carries besides its text */
+export interface AiAssistantSendOptions {
+  /**
+   * The subject and topic levels to search with in place of the screen's
+   * (the topics picked, AE-3410); the screen's other filters stay
+   */
+  activityFilters?: AiAssistantActivityFilters;
 }
 
 /** The person's questions this month */

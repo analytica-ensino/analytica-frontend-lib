@@ -340,7 +340,9 @@ export const AiAssistantPanel = ({
                         key={message.id}
                         message={message}
                         context={assistant.context}
-                        onQuickReply={(text) => assistant.send(text)}
+                        onQuickReply={(text, options) =>
+                          assistant.send(text, options)
+                        }
                         reply={replies.get(message.id)}
                         onRate={(feedback) =>
                           assistant.rate(message.id, feedback)
