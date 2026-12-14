@@ -4,9 +4,9 @@ export {
   type DictationRecordingBarProps,
 } from './DictationRecordingBar';
 export {
-  DictationDeniedMessage,
-  type DictationDeniedMessageProps,
-} from './DictationDeniedMessage';
+  DictationStatusMessage,
+  type DictationStatusMessageProps,
+} from './DictationStatusMessage';
 export {
   useSpeechDictation,
   type UseSpeechDictationOptions,

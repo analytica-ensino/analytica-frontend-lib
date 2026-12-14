@@ -13,7 +13,8 @@ export interface DictationButtonProps {
 
 /**
  * The microphone of a prompt (AE-3411). Not rendered where the browser has no
- * speech recognition, so the field keeps its send button there.
+ * speech recognition or cannot transcribe, so the field keeps its send
+ * button there.
  */
 export const DictationButton = ({
   status,
@@ -21,7 +22,11 @@ export const DictationButton = ({
   disabled = false,
   className,
 }: Readonly<DictationButtonProps>) => {
-  if (status === DictationStatus.UNSUPPORTED) return null;
+  if (
+    status === DictationStatus.UNSUPPORTED ||
+    status === DictationStatus.UNAVAILABLE
+  )
+    return null;
   const isRequesting = status === DictationStatus.REQUESTING;
   return (
     <Button

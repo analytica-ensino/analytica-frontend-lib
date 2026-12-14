@@ -3,8 +3,11 @@ import { DictationStatus } from '../types/speechDictation';
 import type { SpeechRecognitionInstance } from '../types/speechRecognition';
 import {
   DICTATION_LANG,
+  DICTATION_UNAVAILABLE_WINDOW_MS,
   getSpeechRecognition,
+  isDictationMarkedUnavailable,
   isMicrophoneBlocked,
+  markDictationUnavailable,
   readTranscript,
 } from '../utils/speechDictation';
 
@@ -40,8 +43,12 @@ export interface UseSpeechDictationReturn {
 export function useSpeechDictation({
   onTranscript,
 }: UseSpeechDictationOptions): UseSpeechDictationReturn {
+  // Feature detection, plus what an earlier screen found out: a browser that
+  // has the API but cannot transcribe (Brave) keeps the microphone hidden
   const [status, setStatus] = useState(() =>
-    getSpeechRecognition() ? DictationStatus.IDLE : DictationStatus.UNSUPPORTED
+    getSpeechRecognition() && !isDictationMarkedUnavailable()
+      ? DictationStatus.IDLE
+      : DictationStatus.UNSUPPORTED
   );
   const [stream, setStream] = useState<MediaStream | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -102,6 +109,7 @@ export function useSpeechDictation({
       return;
     }
 
+    const startedAt = Date.now();
     const recognition = new Recognition();
     recognition.lang = DICTATION_LANG;
     recognition.continuous = true;
@@ -119,6 +127,15 @@ export function useSpeechDictation({
       ) {
         release();
         setStatus(DictationStatus.DENIED);
+      } else if (
+        event.error === 'network' &&
+        !heardRef.current.ended &&
+        !heardRef.current.current &&
+        Date.now() - startedAt < DICTATION_UNAVAILABLE_WINDOW_MS
+      ) {
+        release();
+        markDictationUnavailable();
+        setStatus(DictationStatus.UNAVAILABLE);
       } else if (event.error !== 'no-speech') {
         // Network or device trouble: keep what was heard
         stop();

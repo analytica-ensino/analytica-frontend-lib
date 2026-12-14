@@ -8,6 +8,18 @@ import type {
 export const DICTATION_LANG = 'pt-BR';
 
 /**
+ * A `network` error this soon after starting, before anything was heard, is
+ * a browser that cannot reach its speech service at all (Brave fails in
+ * ~300ms), not a connection that dropped mid-dictation
+ */
+export const DICTATION_UNAVAILABLE_WINDOW_MS = 3000;
+
+/** How long a browser found unable to transcribe keeps the microphone hidden */
+export const DICTATION_UNAVAILABLE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+
+const DICTATION_UNAVAILABLE_KEY = 'analytica:speech-dictation-unavailable';
+
+/**
  * The browser's speech recognizer, by feature detection (never the user
  * agent): `null` where there is none, as in Firefox, or outside a browser.
  *
@@ -21,6 +33,38 @@ export const getSpeechRecognition = (): SpeechRecognitionConstructor | null => {
     speechWindow.webkitSpeechRecognition ??
     null
   );
+};
+
+/**
+ * Whether this browser was found unable to transcribe, recently enough to
+ * hide the microphone. Storage access is guarded: some privacy modes throw.
+ *
+ * @param now - The current time, in ms
+ * @returns `true` while the mark is fresh
+ */
+export const isDictationMarkedUnavailable = (now = Date.now()): boolean => {
+  try {
+    const markedAt = Number(
+      globalThis.localStorage?.getItem(DICTATION_UNAVAILABLE_KEY)
+    );
+    return markedAt > 0 && now - markedAt < DICTATION_UNAVAILABLE_TTL_MS;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * Remembers that this browser cannot transcribe, so the next screens hide
+ * the microphone from the start.
+ *
+ * @param now - The current time, in ms
+ */
+export const markDictationUnavailable = (now = Date.now()) => {
+  try {
+    globalThis.localStorage?.setItem(DICTATION_UNAVAILABLE_KEY, String(now));
+  } catch {
+    // Without storage the next screen just finds it out again
+  }
 };
 
 /**

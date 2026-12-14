@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useStreamSpectrum } from '../../hooks/useStreamSpectrum';
 import { DictationStatus } from '../../types/speechDictation';
 import { DictationButton } from './DictationButton';
-import { DictationDeniedMessage } from './DictationDeniedMessage';
+import { DictationStatusMessage } from './DictationStatusMessage';
 import { DictationRecordingBar } from './DictationRecordingBar';
 
 jest.mock('../../hooks/useStreamSpectrum', () => ({
@@ -29,15 +29,13 @@ describe('DictationButton', () => {
     expect(button).toHaveAttribute('aria-busy', 'true');
   });
 
-  it('is not there without the API', () => {
-    render(
-      <DictationButton
-        status={DictationStatus.UNSUPPORTED}
-        onStart={jest.fn()}
-      />
-    );
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
-  });
+  it.each([DictationStatus.UNSUPPORTED, DictationStatus.UNAVAILABLE])(
+    'is not there when %s',
+    (status) => {
+      render(<DictationButton status={status} onStart={jest.fn()} />);
+      expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    }
+  );
 });
 
 describe('DictationRecordingBar', () => {
@@ -79,11 +77,23 @@ describe('DictationRecordingBar', () => {
   });
 });
 
-describe('DictationDeniedMessage', () => {
+describe('DictationStatusMessage', () => {
   it('explains how to allow the microphone', () => {
-    render(<DictationDeniedMessage />);
-    expect(screen.getByRole('alert')).toHaveTextContent(
+    render(<DictationStatusMessage status={DictationStatus.DENIED} />);
+    expect(screen.getByTestId('dictation-denied')).toHaveTextContent(
       'configurações do site'
     );
+  });
+
+  it('says the browser cannot transcribe', () => {
+    render(<DictationStatusMessage status={DictationStatus.UNAVAILABLE} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Este navegador não consegue transcrever'
+    );
+  });
+
+  it('says nothing otherwise', () => {
+    render(<DictationStatusMessage status={DictationStatus.IDLE} />);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 });

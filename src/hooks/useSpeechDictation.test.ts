@@ -54,6 +54,7 @@ const startRecording = async (
 };
 
 beforeEach(() => {
+  localStorage.clear();
   speechWindow.webkitSpeechRecognition = FakeRecognition;
   FakeRecognition.last = null;
   FakeRecognition.failStart = false;
@@ -180,6 +181,30 @@ describe('useSpeechDictation', () => {
     act(() => recognition().fail('network'));
     expect(onTranscript).toHaveBeenCalledWith('Crie');
     expect(result.current.status).toBe(DictationStatus.IDLE);
+  });
+
+  it('hides the microphone for good when the browser cannot transcribe', async () => {
+    const { result, onTranscript } = setup();
+    await startRecording(result);
+    act(() => recognition().fail('network'));
+    expect(result.current.status).toBe(DictationStatus.UNAVAILABLE);
+    expect(track.stop).toHaveBeenCalled();
+    expect(onTranscript).not.toHaveBeenCalled();
+
+    // The next screen knows it from the start
+    const next = setup();
+    expect(next.result.current.status).toBe(DictationStatus.UNSUPPORTED);
+  });
+
+  it('keeps the microphone when the network drops later on', async () => {
+    const now = jest.spyOn(Date, 'now').mockReturnValue(0);
+    const { result } = setup();
+    await startRecording(result);
+    now.mockReturnValue(10_000);
+    act(() => recognition().fail('network'));
+    expect(result.current.status).toBe(DictationStatus.IDLE);
+    expect(setup().result.current.status).toBe(DictationStatus.IDLE);
+    now.mockRestore();
   });
 
   it('ignores the events of a released recognition', async () => {

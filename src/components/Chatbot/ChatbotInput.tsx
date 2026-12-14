@@ -4,7 +4,7 @@ import Button from '../Button/Button';
 import Text from '../Text/Text';
 import TextArea from '../TextArea/TextArea';
 import { DictationButton } from '../SpeechDictation/DictationButton';
-import { DictationDeniedMessage } from '../SpeechDictation/DictationDeniedMessage';
+import { DictationStatusMessage } from '../SpeechDictation/DictationStatusMessage';
 import { DictationRecordingBar } from '../SpeechDictation/DictationRecordingBar';
 import { useSpeechDictation } from '../../hooks/useSpeechDictation';
 import { DictationStatus } from '../../types/speechDictation';
@@ -67,6 +67,7 @@ export default function ChatbotInput({
     dictation &&
     !isRecording &&
     speech.status !== DictationStatus.UNSUPPORTED &&
+    speech.status !== DictationStatus.UNAVAILABLE &&
     value.trim().length === 0;
 
   // While recording, send is active as in the Figma: it stops and sends
@@ -189,7 +190,7 @@ export default function ChatbotInput({
   if (!dictation) return row;
   return (
     <div className="flex flex-col gap-2">
-      {speech.status === DictationStatus.DENIED && <DictationDeniedMessage />}
+      <DictationStatusMessage status={speech.status} />
       {row}
       <Text as="span" aria-live="polite" className="sr-only">
         {isRecording ? 'Gravando áudio' : ''}

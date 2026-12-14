@@ -10,4 +10,9 @@ export enum DictationStatus {
   DENIED = 'denied',
   /** The browser has no speech recognition (Firefox): no microphone */
   UNSUPPORTED = 'unsupported',
+  /**
+   * The browser has the API but cannot transcribe (Brave blocks the speech
+   * service): the field says so once and hides the microphone from then on
+   */
+  UNAVAILABLE = 'unavailable',
 }

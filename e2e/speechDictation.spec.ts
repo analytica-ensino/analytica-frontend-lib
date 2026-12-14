@@ -23,6 +23,7 @@ test.use({
 type FakeSpeech = EventTarget & {
   aborted: boolean;
   say: (transcript: string) => void;
+  fail: (error: string) => void;
 };
 
 declare global {
@@ -59,6 +60,12 @@ const installFakeSpeech = () => {
       });
       Object.defineProperty(event, 'results', { value: [result] });
       Object.defineProperty(event, 'resultIndex', { value: 0 });
+      this.dispatchEvent(event);
+    }
+
+    fail(error: string) {
+      const event = new Event('error');
+      Object.defineProperty(event, 'error', { value: error });
       this.dispatchEvent(event);
     }
   }
@@ -193,6 +200,31 @@ test.describe('dictation in the AI assistant', () => {
     // The field still works by typing
     await field(page).fill('Digitando mesmo assim');
     await expect(field(page)).toHaveValue('Digitando mesmo assim');
+  });
+
+  test('hides the microphone for good where the browser cannot transcribe', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await record(page);
+    // As Brave does: it has the API, but its speech service is blocked
+    await page.evaluate(() => window.__speech?.fail('network'));
+
+    await expect(page.getByTestId('dictation-unavailable')).toContainText(
+      'Este navegador não consegue transcrever'
+    );
+    await expect(microphone(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
+    ).toBeVisible();
+    expect(await microphoneReleased(page)).toBe(true);
+
+    // The next time, the microphone is not even offered
+    await page.reload();
+    await page.getByRole('button', { name: 'Assistente', exact: true }).click();
+    await expect(field(page)).toBeVisible();
+    await expect(microphone(page)).toHaveCount(0);
+    await expect(page.getByTestId('dictation-unavailable')).toHaveCount(0);
   });
 
   test('releases the microphone when the panel closes', async ({ page }) => {

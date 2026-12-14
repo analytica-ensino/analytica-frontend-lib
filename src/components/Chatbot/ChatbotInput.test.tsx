@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import ChatbotInput from './ChatbotInput';
@@ -149,6 +149,7 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
   const getUserMedia = jest.fn();
 
   beforeEach(() => {
+    localStorage.clear();
     speechWindow.webkitSpeechRecognition = FakeRecognition;
     getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [] });
     Object.defineProperty(navigator, 'mediaDevices', {
@@ -243,6 +244,26 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
     expect(
       screen.getByRole('textbox', { name: /mensagem para o assistente/i })
     ).toBeEnabled();
+  });
+
+  it('says so and keeps only send when the browser cannot transcribe', async () => {
+    render(<ChatbotInput onSend={() => undefined} dictation />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ditar mensagem' })
+    );
+    await screen.findByTestId('dictation-recording-bar');
+    act(() => {
+      const event = new Event('error');
+      Object.defineProperty(event, 'error', { value: 'network' });
+      FakeRecognition.last.dispatchEvent(event);
+    });
+    expect(screen.getByTestId('dictation-unavailable')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Ditar mensagem' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
+    ).toBeInTheDocument();
   });
 
   it('keeps the send button without the API', () => {
