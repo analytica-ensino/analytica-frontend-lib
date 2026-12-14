@@ -1,0 +1,13 @@
+/** Where the voice dictation of a prompt is (AE-3411) */
+export enum DictationStatus {
+  /** Ready: the microphone button starts it */
+  IDLE = 'idle',
+  /** Waiting for the browser's microphone permission */
+  REQUESTING = 'requesting',
+  /** Listening: the recording bar is up */
+  RECORDING = 'recording',
+  /** The microphone was blocked; the field explains how to allow it */
+  DENIED = 'denied',
+  /** The browser has no speech recognition (Firefox): no microphone */
+  UNSUPPORTED = 'unsupported',
+}

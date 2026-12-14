@@ -54,6 +54,11 @@ export interface AiAssistantPanelProps {
    * out, the plan keeps no link
    */
   buildOriginLink?: (conversationId: string) => string;
+  /**
+   * Voice dictation in the prompt (AE-3411); off by default, so the reports'
+   * assistant stays as it is until it opts in
+   */
+  dictation?: boolean;
   className?: string;
 }
 
@@ -72,6 +77,7 @@ export const AiAssistantPanel = ({
   isManager,
   suggestions = AI_ASSISTANT_SUGGESTIONS,
   buildOriginLink,
+  dictation = false,
   className,
 }: Readonly<AiAssistantPanelProps>) => {
   const assistant = useAiAssistant();
@@ -331,6 +337,7 @@ export const AiAssistantPanel = ({
                 minHeight={93}
                 sendIconWeight="regular"
                 sendButtonClassName="h-11 w-11 bg-primary-950 hover:bg-primary-900"
+                dictation={dictation}
               />
             </div>
           </div>

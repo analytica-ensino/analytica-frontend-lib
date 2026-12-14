@@ -178,10 +178,12 @@ const Playground = ({
   usage,
   mode = 'ok',
   isManager = true,
+  dictation = false,
 }: {
   usage: AiAssistantUsage;
   mode?: SendMode;
   isManager?: boolean;
+  dictation?: boolean;
 }) => {
   const api = useMemo(() => buildFakeApi(usage, mode), [usage, mode]);
   return (
@@ -190,7 +192,11 @@ const Playground = ({
         <div className="flex flex-1 items-start justify-end p-6">
           <AiAssistantButton />
         </div>
-        <AiAssistantPanel userName="Ana Souza" isManager={isManager} />
+        <AiAssistantPanel
+          userName="Ana Souza"
+          isManager={isManager}
+          dictation={dictation}
+        />
       </div>
     </AiAssistantProvider>
   );
@@ -201,6 +207,11 @@ export const Gestor: Story = () => <Playground usage={usageOf(28)} />;
 
 export const Professor: Story = () => (
   <Playground usage={usageOf(10)} isManager={false} />
+);
+
+/** Ditado por voz no campo (AE-3411): toque no microfone e fale */
+export const ComDitado: Story = () => (
+  <Playground usage={usageOf(28)} dictation />
 );
 
 export const PertoDoLimite: Story = () => <Playground usage={usageOf(96)} />;

@@ -224,6 +224,8 @@ export default defineConfig({
     'types/actionPlans/index': 'src/types/actionPlans.ts',
     // The AI assistant panel of the teacher and the manager (AE-3362)
     'AiAssistant/index': 'src/components/AiAssistant/index.ts',
+    // Voice dictation of a prompt (AE-3411), for any assistant's field
+    'SpeechDictation/index': 'src/components/SpeechDictation/index.ts',
     'SupportChatMessage/index':
       'src/components/SupportChat/SupportChatMessage.tsx',
     'SupportChatEvent/index': 'src/components/SupportChat/SupportChatEvent.tsx',
