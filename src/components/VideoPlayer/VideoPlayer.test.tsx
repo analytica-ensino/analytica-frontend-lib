@@ -567,6 +567,22 @@ describe('VideoPlayer', () => {
 
       expect(screen.queryByText('0.5x')).not.toBeInTheDocument();
     });
+
+    it('should return focus to the speed button only after a keyboard choice (AE-3416)', () => {
+      render(<VideoPlayer {...defaultProps} />);
+      const speedButton = screen.getByRole('button', {
+        name: /velocidade de reprodução/i,
+      });
+
+      fireEvent.click(speedButton);
+      fireEvent.click(screen.getByText('1.5x'), { detail: 1 });
+      expect(speedButton).not.toHaveFocus();
+
+      fireEvent.click(speedButton);
+      // A click from Enter or Space carries detail 0
+      fireEvent.click(screen.getByText('2x'), { detail: 0 });
+      expect(speedButton).toHaveFocus();
+    });
   });
 
   describe('Fullscreen functionality', () => {

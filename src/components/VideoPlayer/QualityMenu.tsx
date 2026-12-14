@@ -173,9 +173,16 @@ const QualityMenu = ({
             aria-checked={isChecked}
             // Roving tabindex: arrows move between options, Tab leaves.
             tabIndex={-1}
-            onClick={() => {
+            onClick={(event) => {
               onSelect(option);
-              close();
+              // Only a keyboard choice (detail 0) hands the focus back: after a
+              // mouse choice the focused button would keep the player's
+              // controls showing once the pointer leaves (AE-3416)
+              if (event.detail === 0) {
+                close();
+              } else {
+                setIsOpen(false);
+              }
             }}
             className={cn(
               'block w-full text-left px-3 py-1 text-sm rounded hover:bg-border-50 transition-colors',
