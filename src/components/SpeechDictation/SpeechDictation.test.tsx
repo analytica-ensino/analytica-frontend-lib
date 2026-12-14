@@ -1,0 +1,89 @@
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { useStreamSpectrum } from '../../hooks/useStreamSpectrum';
+import { DictationStatus } from '../../types/speechDictation';
+import { DictationButton } from './DictationButton';
+import { DictationDeniedMessage } from './DictationDeniedMessage';
+import { DictationRecordingBar } from './DictationRecordingBar';
+
+jest.mock('../../hooks/useStreamSpectrum', () => ({
+  useStreamSpectrum: jest.fn(),
+}));
+
+describe('DictationButton', () => {
+  it('starts the dictation', () => {
+    const onStart = jest.fn();
+    render(<DictationButton status={DictationStatus.IDLE} onStart={onStart} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Ditar mensagem' }));
+    expect(onStart).toHaveBeenCalled();
+  });
+
+  it('is busy while the permission is asked', () => {
+    render(
+      <DictationButton
+        status={DictationStatus.REQUESTING}
+        onStart={jest.fn()}
+      />
+    );
+    const button = screen.getByRole('button', { name: 'Ditar mensagem' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAttribute('aria-busy', 'true');
+  });
+
+  it('is not there without the API', () => {
+    render(
+      <DictationButton
+        status={DictationStatus.UNSUPPORTED}
+        onStart={jest.fn()}
+      />
+    );
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('DictationRecordingBar', () => {
+  it('cancels, stops and draws the waves', () => {
+    const onCancel = jest.fn();
+    const onStop = jest.fn();
+    render(
+      <DictationRecordingBar
+        stream={null}
+        onCancel={onCancel}
+        onStop={onStop}
+      />
+    );
+    expect(screen.getAllByTestId('dictation-wave')).toHaveLength(17);
+    expect(screen.getByText('Gravando áudio')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar gravação' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Parar gravação' }));
+    expect(onCancel).toHaveBeenCalled();
+    expect(onStop).toHaveBeenCalled();
+  });
+
+  it('moves the waves with the volume', () => {
+    render(
+      <DictationRecordingBar
+        stream={null}
+        onCancel={jest.fn()}
+        onStop={jest.fn()}
+      />
+    );
+    const [, active, options] = jest
+      .mocked(useStreamSpectrum)
+      .mock.calls.at(-1)!;
+    expect(active).toBe(true);
+    // A value past the last wave is ignored
+    act(() => options.onFrame([1, ...Array<number>(17).fill(0)]));
+    const waves = screen.getAllByTestId('dictation-wave');
+    expect(waves[0].style.transform).toBe('scaleY(1)');
+    expect(waves[1].style.transform).toBe('scaleY(0.3)');
+  });
+});
+
+describe('DictationDeniedMessage', () => {
+  it('explains how to allow the microphone', () => {
+    render(<DictationDeniedMessage />);
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'configurações do site'
+    );
+  });
+});

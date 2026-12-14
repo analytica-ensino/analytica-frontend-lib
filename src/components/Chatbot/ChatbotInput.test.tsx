@@ -128,3 +128,131 @@ describe('ChatbotInput', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('ChatbotInput with dictation (AE-3411)', () => {
+  class FakeRecognition extends EventTarget {
+    static last: FakeRecognition;
+    lang = '';
+    continuous = false;
+    interimResults = false;
+    start = jest.fn();
+    stop = jest.fn();
+    abort = jest.fn();
+
+    constructor() {
+      super();
+      FakeRecognition.last = this;
+    }
+  }
+
+  const speechWindow = window as unknown as Record<string, unknown>;
+  const getUserMedia = jest.fn();
+
+  beforeEach(() => {
+    speechWindow.webkitSpeechRecognition = FakeRecognition;
+    getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [] });
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia },
+    });
+  });
+
+  afterEach(() => {
+    delete speechWindow.webkitSpeechRecognition;
+  });
+
+  const say = (transcript: string) => {
+    const event = new Event('result');
+    Object.defineProperty(event, 'results', { value: [[{ transcript }]] });
+    FakeRecognition.last.dispatchEvent(event);
+  };
+
+  it('puts the transcript in the field without sending it', async () => {
+    const onSend = jest.fn();
+    render(<ChatbotInput onSend={onSend} dictation />);
+    expect(
+      screen.queryByRole('button', { name: /enviar mensagem/i })
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ditar mensagem' })
+    );
+    expect(await screen.findByTestId('dictation-recording-bar')).toBeVisible();
+    expect(
+      screen.getByText('Gravando áudio', { selector: '[aria-live]' })
+    ).toBeInTheDocument();
+
+    say('Crie uma atividade');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Parar gravação' })
+    );
+
+    expect(
+      screen.getByRole('textbox', { name: /mensagem para o assistente/i })
+    ).toHaveValue('Crie uma atividade');
+    expect(onSend).not.toHaveBeenCalled();
+    expect(
+      screen.getByRole('button', { name: 'Enviar mensagem' })
+    ).toBeInTheDocument();
+  });
+
+  it('sends what was heard when send is tapped while recording', async () => {
+    const onSend = jest.fn();
+    render(<ChatbotInput onSend={onSend} dictation />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ditar mensagem' })
+    );
+    await screen.findByTestId('dictation-recording-bar');
+    // Active as in the Figma, even before anything was heard
+    const send = screen.getByRole('button', { name: 'Enviar mensagem' });
+    expect(send).toHaveAttribute('data-disabled', 'false');
+
+    say('Crie uma atividade');
+    await userEvent.click(send);
+
+    expect(onSend).toHaveBeenCalledWith('Crie uma atividade');
+    expect(
+      screen.getByRole('textbox', { name: /mensagem para o assistente/i })
+    ).toHaveValue('');
+    expect(FakeRecognition.last.abort).toHaveBeenCalled();
+  });
+
+  it('only stops when send is tapped before anything was heard', async () => {
+    const onSend = jest.fn();
+    render(<ChatbotInput onSend={onSend} dictation />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ditar mensagem' })
+    );
+    await screen.findByTestId('dictation-recording-bar');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enviar mensagem' })
+    );
+    expect(onSend).not.toHaveBeenCalled();
+    expect(
+      screen.queryByTestId('dictation-recording-bar')
+    ).not.toBeInTheDocument();
+  });
+
+  it('explains a blocked microphone and keeps the field', async () => {
+    getUserMedia.mockRejectedValue(new DOMException('x', 'NotAllowedError'));
+    render(<ChatbotInput onSend={() => undefined} dictation />);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ditar mensagem' })
+    );
+    expect(await screen.findByTestId('dictation-denied')).toBeVisible();
+    expect(
+      screen.getByRole('textbox', { name: /mensagem para o assistente/i })
+    ).toBeEnabled();
+  });
+
+  it('keeps the send button without the API', () => {
+    delete speechWindow.webkitSpeechRecognition;
+    render(<ChatbotInput onSend={() => undefined} dictation />);
+    expect(
+      screen.queryByRole('button', { name: 'Ditar mensagem' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
+    ).toBeInTheDocument();
+  });
+});

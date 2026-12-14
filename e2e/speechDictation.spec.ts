@@ -1,0 +1,235 @@
+import { expect, test, type Page } from '@playwright/test';
+
+/**
+ * Voice dictation in the AI assistant's prompt (AE-3411), in the Ladle story
+ * `AiAssistant > Com Ditado`. The browser's speech recognition is replaced by
+ * a fake the test drives (`window.__speech.say(...)`); the microphone is
+ * Chrome's fake device, accepted without a prompt, and the audio is muted.
+ */
+
+// The fake media flags are Chrome's
+test.skip(({ browserName }) => browserName !== 'chromium');
+test.use({
+  permissions: ['microphone'],
+  launchOptions: {
+    args: [
+      '--use-fake-device-for-media-stream',
+      '--use-fake-ui-for-media-stream',
+      '--mute-audio',
+    ],
+  },
+});
+
+type FakeSpeech = EventTarget & {
+  aborted: boolean;
+  say: (transcript: string) => void;
+};
+
+declare global {
+  interface Window {
+    __speech?: FakeSpeech;
+    __streams: MediaStream[];
+  }
+}
+
+/** A fake `SpeechRecognition`, and a record of the microphone streams */
+const installFakeSpeech = () => {
+  class FakeSpeechRecognition extends EventTarget {
+    lang = '';
+    continuous = false;
+    interimResults = false;
+    aborted = false;
+
+    start() {
+      window.__speech = this as unknown as FakeSpeech;
+    }
+
+    stop() {
+      this.dispatchEvent(new Event('end'));
+    }
+
+    abort() {
+      this.aborted = true;
+    }
+
+    say(transcript: string) {
+      const event = new Event('result');
+      const result = Object.assign([{ transcript, confidence: 1 }], {
+        isFinal: true,
+      });
+      Object.defineProperty(event, 'results', { value: [result] });
+      Object.defineProperty(event, 'resultIndex', { value: 0 });
+      this.dispatchEvent(event);
+    }
+  }
+  const speechWindow = window as unknown as Record<string, unknown>;
+  speechWindow.SpeechRecognition = FakeSpeechRecognition;
+  speechWindow.webkitSpeechRecognition = FakeSpeechRecognition;
+
+  window.__streams = [];
+  const getUserMedia = navigator.mediaDevices.getUserMedia.bind(
+    navigator.mediaDevices
+  );
+  navigator.mediaDevices.getUserMedia = async (constraints) => {
+    const stream = await getUserMedia(constraints);
+    window.__streams.push(stream);
+    return stream;
+  };
+};
+
+const openPanel = async (page: Page, story = 'com-ditado') => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`?story=ai-assistant--${story}&mode=preview`);
+  await page.getByRole('button', { name: 'Assistente', exact: true }).click();
+};
+
+const field = (page: Page) => page.getByLabel('Mensagem para o assistente');
+const microphone = (page: Page) =>
+  page.getByRole('button', { name: 'Ditar mensagem' });
+
+/** Taps the microphone and waits for the recording bar */
+const record = async (page: Page) => {
+  await microphone(page).click();
+  await expect(page.getByTestId('dictation-recording-bar')).toBeVisible();
+  await page.waitForFunction(() => window.__speech !== undefined);
+};
+
+const say = (page: Page, transcript: string) =>
+  page.evaluate((text) => window.__speech?.say(text), transcript);
+
+/** Whether every microphone track was stopped */
+const microphoneReleased = (page: Page) =>
+  page.evaluate(
+    () =>
+      window.__streams.length > 0 &&
+      window.__streams.every((stream) =>
+        stream.getTracks().every((track) => track.readyState === 'ended')
+      )
+  );
+
+test.describe('dictation in the AI assistant', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(installFakeSpeech);
+  });
+
+  test('puts the transcript in the field and sends nothing', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await record(page);
+    await expect(page.getByTestId('dictation-wave')).toHaveCount(17);
+    await expect(field(page)).toHaveCount(0);
+
+    await say(page, 'Crie uma atividade sobre seleção natural');
+    await page.getByRole('button', { name: 'Parar gravação' }).click();
+
+    await expect(field(page)).toHaveValue(
+      'Crie uma atividade sobre seleção natural'
+    );
+    await expect(field(page)).toBeEditable();
+    await expect(field(page)).toBeFocused();
+    await expect(
+      page.getByRole('button', { name: 'Enviar mensagem', exact: true })
+    ).toBeVisible();
+    // Still the welcome: no question went out
+    await expect(page.getByText('Olá, Ana! Como posso ajudar?')).toBeVisible();
+    await expect(page.getByTestId('dictation-recording-bar')).toHaveCount(0);
+    expect(await microphoneReleased(page)).toBe(true);
+
+    // The person edits it before sending
+    await field(page).press('End');
+    await field(page).pressSequentially(', com 10 questões');
+    await expect(field(page)).toHaveValue(
+      'Crie uma atividade sobre seleção natural, com 10 questões'
+    );
+  });
+
+  test('sends what was heard when send is tapped while recording', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await record(page);
+    // As in the Figma: send stays active beside the bar
+    const send = page.getByRole('button', {
+      name: 'Enviar mensagem',
+      exact: true,
+    });
+    await expect(send).toHaveAttribute('data-disabled', 'false');
+
+    await say(page, 'Quais turmas foram pior no simulado?');
+    await send.click();
+
+    await expect(
+      page.getByText('Quais turmas foram pior no simulado?')
+    ).toBeVisible();
+    await expect(field(page)).toHaveValue('');
+    expect(await microphoneReleased(page)).toBe(true);
+  });
+
+  test('throws the recording away on cancel', async ({ page }) => {
+    await openPanel(page);
+    await record(page);
+    await say(page, 'Uma frase que não serve');
+    await page.getByRole('button', { name: 'Cancelar gravação' }).click();
+
+    await expect(field(page)).toHaveValue('');
+    await expect(microphone(page)).toBeVisible();
+    expect(await microphoneReleased(page)).toBe(true);
+    expect(await page.evaluate(() => window.__speech?.aborted)).toBe(true);
+  });
+
+  test('explains how to allow a blocked microphone', async ({ page }) => {
+    await page.addInitScript(() => {
+      navigator.mediaDevices.getUserMedia = () =>
+        Promise.reject(new DOMException('Blocked', 'NotAllowedError'));
+    });
+    await openPanel(page);
+    await microphone(page).click();
+
+    const message = page.getByTestId('dictation-denied');
+    await expect(message).toBeVisible();
+    await expect(message).toContainText('configurações do site');
+    await expect(page.getByTestId('dictation-recording-bar')).toHaveCount(0);
+    // The field still works by typing
+    await field(page).fill('Digitando mesmo assim');
+    await expect(field(page)).toHaveValue('Digitando mesmo assim');
+  });
+
+  test('releases the microphone when the panel closes', async ({ page }) => {
+    await openPanel(page);
+    await record(page);
+    expect(await microphoneReleased(page)).toBe(false);
+
+    await page.getByRole('button', { name: 'Fechar assistente' }).click();
+    await expect(page.getByTestId('ai-assistant-panel')).toHaveCount(0);
+    await expect.poll(() => microphoneReleased(page)).toBe(true);
+    expect(await page.evaluate(() => window.__speech?.aborted)).toBe(true);
+  });
+
+  test("keeps the reports' assistant as it was without the prop", async ({
+    page,
+  }) => {
+    await openPanel(page, 'gestor');
+    await expect(field(page)).toBeVisible();
+    await expect(microphone(page)).toHaveCount(0);
+    await expect(
+      page.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
+    ).toBeVisible();
+  });
+});
+
+test('hides the microphone where the browser has no speech recognition', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    const speechWindow = window as unknown as Record<string, unknown>;
+    delete speechWindow.SpeechRecognition;
+    delete speechWindow.webkitSpeechRecognition;
+  });
+  await openPanel(page);
+  await expect(field(page)).toBeVisible();
+  await expect(microphone(page)).toHaveCount(0);
+  await expect(
+    page.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
+  ).toBeVisible();
+});
