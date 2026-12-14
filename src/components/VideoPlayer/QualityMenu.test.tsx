@@ -67,15 +67,31 @@ describe('QualityMenu', () => {
     );
   });
 
-  it('selects a quality, closes and returns focus to the button', () => {
+  it('selects a quality from the keyboard, closes and returns focus to the button', () => {
     const { onSelect } = renderMenu();
     openMenu();
 
-    fireEvent.click(screen.getByRole('menuitemradio', { name: '360p' }));
+    // A click from Enter or Space carries detail 0
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '360p' }), {
+      detail: 0,
+    });
 
     expect(onSelect).toHaveBeenCalledWith(360);
     expect(screen.queryByRole('menu')).toBeNull();
     expect(screen.getByRole('button', { name: 'Qualidade' })).toHaveFocus();
+  });
+
+  it('selects a quality with the mouse without focusing the button (AE-3416)', () => {
+    const { onSelect } = renderMenu();
+    openMenu();
+
+    fireEvent.click(screen.getByRole('menuitemradio', { name: '360p' }), {
+      detail: 1,
+    });
+
+    expect(onSelect).toHaveBeenCalledWith(360);
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Qualidade' })).not.toHaveFocus();
   });
 
   it('opens in a portal on <body> and inside the player in fullscreen', () => {

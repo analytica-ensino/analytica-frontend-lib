@@ -16,6 +16,8 @@ import {
   getAiAssistantSourcesSchoolId,
   getAiAssistantUsageTone,
   getFirstName,
+  combineAiAssistantThemeFilters,
+  withAiAssistantKnowledgeFilters,
 } from './aiAssistant.utils';
 
 const usage = (used: number, limit = 100) => ({
@@ -159,5 +161,123 @@ describe('aiAssistant.utils', () => {
       message('a-2', AI_ASSISTANT_ROLE.ASSISTANT),
     ]);
     expect(Array.from(replies.entries())).toEqual([['a-1', 'Trocar questão']]);
+  });
+});
+
+describe('topics picked in "Criar atividade" (AE-3410)', () => {
+  const theme = (filters?: {
+    subjectId: string[];
+    topicId: string[];
+    subtopicId?: string[];
+    contentId?: string[];
+  }) => ({ id: 'x', level: 'TOPIC', text: 'x', filters });
+
+  it('gathers the filters of every topic, each id once', () => {
+    expect(
+      combineAiAssistantThemeFilters([
+        theme({ subjectId: ['s-mat'], topicId: ['t-1'] }),
+        theme({
+          subjectId: ['s-mat'],
+          topicId: ['t-2'],
+          subtopicId: ['st-2'],
+          contentId: ['c-2'],
+        }),
+        theme({ subjectId: ['s-bio'], topicId: ['t-1'] }),
+      ])
+    ).toEqual({
+      subjectId: ['s-mat', 's-bio'],
+      topicId: ['t-1', 't-2'],
+      subtopicId: ['st-2'],
+      contentId: ['c-2'],
+    });
+  });
+
+  describe('a topic picked with one inside it', () => {
+    const numeros = theme({ subjectId: ['s-mat'], topicId: ['t-numeros'] });
+    const fracoes = theme({
+      subjectId: ['s-mat'],
+      topicId: ['t-numeros'],
+      subtopicId: ['st-fracoes'],
+    });
+    const somaDeFracoes = theme({
+      subjectId: ['s-mat'],
+      topicId: ['t-numeros'],
+      subtopicId: ['st-fracoes'],
+      contentId: ['c-soma'],
+    });
+    const triangulos = theme({
+      subjectId: ['s-mat'],
+      topicId: ['t-geometria'],
+      subtopicId: ['st-areas'],
+      contentId: ['c-triangulos'],
+    });
+
+    it('keeps the whole topic, not just the branch of its content', () => {
+      const expected = { subjectId: ['s-mat'], topicId: ['t-numeros'] };
+      expect(combineAiAssistantThemeFilters([numeros, somaDeFracoes])).toEqual(
+        expected
+      );
+      expect(combineAiAssistantThemeFilters([somaDeFracoes, numeros])).toEqual(
+        expected
+      );
+    });
+
+    it('keeps the whole subtopic, not just one of its contents', () => {
+      expect(combineAiAssistantThemeFilters([somaDeFracoes, fracoes])).toEqual({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros'],
+        subtopicId: ['st-fracoes'],
+      });
+    });
+
+    it('keeps the narrowing of another branch', () => {
+      expect(
+        combineAiAssistantThemeFilters([numeros, somaDeFracoes, triangulos])
+      ).toEqual({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros', 't-geometria'],
+        subtopicId: ['st-areas'],
+        contentId: ['c-triangulos'],
+      });
+    });
+
+    it('does not take a sibling for a parent', () => {
+      const inteiros = theme({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros'],
+        subtopicId: ['st-inteiros'],
+      });
+      expect(combineAiAssistantThemeFilters([fracoes, inteiros])).toEqual({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros'],
+        subtopicId: ['st-fracoes', 'st-inteiros'],
+      });
+    });
+  });
+
+  it('has nothing to send when no topic has filters', () => {
+    expect(combineAiAssistantThemeFilters([theme()])).toBeNull();
+    expect(combineAiAssistantThemeFilters([])).toBeNull();
+  });
+
+  it('replaces the subject and topic levels of the screen, keeping the rest', () => {
+    expect(
+      withAiAssistantKnowledgeFilters(
+        {
+          questionType: ['ALTERNATIVA'],
+          questionBankYearId: ['enem-2026'],
+          areaKnowledgeId: ['natureza'],
+          subjectId: ['s-bio'],
+          topicId: ['t-evolucao'],
+          contentId: ['c-1'],
+        },
+        { subjectId: ['s-mat'], topicId: ['t-1'], subtopicId: [] }
+      )
+    ).toEqual({
+      questionType: ['ALTERNATIVA'],
+      questionBankYearId: ['enem-2026'],
+      subjectId: ['s-mat'],
+      topicId: ['t-1'],
+    });
   });
 });

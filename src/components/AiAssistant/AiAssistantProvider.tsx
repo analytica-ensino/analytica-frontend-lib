@@ -19,6 +19,7 @@ import {
   type AiAssistantFeedback,
   type AiAssistantMessage,
   type AiAssistantSendError,
+  type AiAssistantSendOptions,
   type AiAssistantUsage,
 } from '../../types/aiAssistant';
 import {
@@ -33,6 +34,7 @@ import {
   sendAiAssistantQuestion,
   toAiAssistantSendError,
 } from './aiAssistantApi';
+import { withAiAssistantKnowledgeFilters } from './aiAssistant.utils';
 
 /** Everything the panel reads and does */
 export interface AiAssistantContextValue {
@@ -58,7 +60,8 @@ export interface AiAssistantContextValue {
   toggleHistory: () => void;
   startNewConversation: () => void;
   openConversation: (conversationId: string) => Promise<void>;
-  send: (question: string) => Promise<void>;
+  /** Asks a question; `options` carries what goes besides its text */
+  send: (question: string, options?: AiAssistantSendOptions) => Promise<void>;
   /** Asks again the question of an answer that failed, in its place */
   retry: (answerId: string) => Promise<void>;
   rate: (
@@ -232,12 +235,33 @@ export const AiAssistantProvider = ({
   }, []);
 
   /**
+   * The activity on screen for a question; the topics picked replace the
+   * subject and topic levels of its filters (AE-3410)
+   */
+  const readActivityState = useCallback((options: AiAssistantSendOptions) => {
+    const state = getActivityStateRef.current?.();
+    if (!state || !options.activityFilters) return state;
+    return {
+      ...state,
+      filters: withAiAssistantKnowledgeFilters(
+        state.filters,
+        options.activityFilters
+      ),
+    };
+  }, []);
+
+  /**
    * Ask a question. `restore` is what the pending question stands for (the
    * failed pair a retry took off the screen): it comes back when the question
    * is refused by a limit, so the person keeps what they tried to send.
+   * `options` go with the question, and with a retry of it.
    */
   const submit = useCallback(
-    async (question: string, restore: AiAssistantMessage[] = []) => {
+    async (
+      question: string,
+      restore: AiAssistantMessage[] = [],
+      options: AiAssistantSendOptions = {}
+    ) => {
       const text = question.trim();
       if (!text || isSending || blockedReason) return;
       const pending: AiAssistantMessage = {
@@ -251,6 +275,9 @@ export const AiAssistantProvider = ({
         actionPlanDraft: null,
         insufficientData: false,
         actionPlanId: null,
+        ...(options.activityFilters && {
+          activityFilters: options.activityFilters,
+        }),
       };
       const view = viewRef.current;
       setMessages((current) => [...current, pending]);
@@ -262,7 +289,7 @@ export const AiAssistantProvider = ({
           conversationId,
           context && {
             context,
-            activityState: getActivityStateRef.current?.(),
+            activityState: readActivityState(options),
           }
         );
         setUsage(exchange.usage);
@@ -277,7 +304,10 @@ export const AiAssistantProvider = ({
           answer = (await onAnswerRef.current?.(exchange.answer)) ?? answer;
         } catch {
           // The screen could not apply it: nothing is claimed to be in it
-          answer = { ...exchange.answer, activityProposal: null };
+          answer = {
+            ...exchange.answer,
+            appliedActivityProposal: { add: [], replace: [] },
+          };
         }
         // The person left for another conversation: the answer stays saved
         // in its own, and only the month's usage is news here
@@ -325,13 +355,18 @@ export const AiAssistantProvider = ({
       conversationId,
       failedMessage,
       isSending,
+      readActivityState,
       refreshConversations,
       search,
       showHistory,
     ]
   );
 
-  const send = useCallback((question: string) => submit(question), [submit]);
+  const send = useCallback(
+    (question: string, options?: AiAssistantSendOptions) =>
+      submit(question, [], options),
+    [submit]
+  );
 
   const retry = useCallback(
     async (answerId: string) => {
@@ -346,7 +381,9 @@ export const AiAssistantProvider = ({
       // reopened conversation still lists the failed pair: the backend keeps it
       const dropped = new Set([answerId, question.id]);
       setMessages((current) => current.filter((m) => !dropped.has(m.id)));
-      await submit(question.content, [question, messages[index]]);
+      await submit(question.content, [question, messages[index]], {
+        activityFilters: question.activityFilters,
+      });
     },
     [blockedReason, isSending, messages, submit]
   );

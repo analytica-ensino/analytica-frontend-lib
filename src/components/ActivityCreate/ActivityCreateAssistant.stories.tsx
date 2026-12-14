@@ -29,7 +29,8 @@ import { DEFAULT_MODULES } from '../../types/modulesConfig';
  * - any request adds 3 questions;
  * - "Trocar questão", then "Questão 3", swaps the third one;
  * - a request about "fungos" has no data and offers another bank ("Sim");
- * - a request about "evolução" has no data and suggests topics;
+ * - a request about "evolução" has no data and suggests topics, one of them
+ *   of another subject and one inside another;
  * - in "Falha na primeira pergunta" the first question fails.
  *
  * Every request is logged in `window.__activityAssistantLog` for the browser
@@ -133,10 +134,43 @@ const CONVERSATIONS = [
 ];
 
 const THEMES: AiAssistantThemeSuggestions = {
+  // As #1073 sends them: each option with the filters that pick it, down
+  // to its own level; "Frações" is of another subject
   themeOptions: [
-    { id: 'tema-selecao', level: 'TOPIC', text: 'Seleção natural' },
-    { id: 'tema-genetica', level: 'TOPIC', text: 'Genética de populações' },
-    { id: 'tema-especiacao', level: 'TOPIC', text: 'Especiação' },
+    {
+      id: 'tema-selecao',
+      level: 'TOPIC',
+      text: 'Seleção natural',
+      filters: { subjectId: ['biologia'], topicId: ['tema-selecao'] },
+    },
+    {
+      id: 'tema-genetica',
+      level: 'SUBTOPIC',
+      text: 'Genética de populações',
+      filters: {
+        subjectId: ['biologia'],
+        topicId: ['tema-evolucao'],
+        subtopicId: ['tema-genetica'],
+      },
+    },
+    {
+      id: 'tema-fracoes',
+      level: 'TOPIC',
+      text: 'Frações',
+      filters: { subjectId: ['matematica'], topicId: ['tema-fracoes'] },
+    },
+    // A content inside "Frações": picked with it, the whole topic stays
+    {
+      id: 'assunto-soma',
+      level: 'CONTENT',
+      text: 'Soma de frações',
+      filters: {
+        subjectId: ['matematica'],
+        topicId: ['tema-fracoes'],
+        subtopicId: ['subtema-operacoes'],
+        contentId: ['assunto-soma'],
+      },
+    },
   ],
   sources: [
     {
@@ -248,6 +282,8 @@ const buildFakeApi = (mode: FakeMode): BaseApiClient => {
   let used = 3;
   let failed = false;
   let counter = 0;
+  /** The conversation of the story, saved as the backend keeps it */
+  const saved: Record<string, unknown>[] = [];
 
   const api = {
     get: async (url: string, config?: { params?: Record<string, unknown> }) => {
@@ -269,10 +305,25 @@ const buildFakeApi = (mode: FakeMode): BaseApiClient => {
         return {
           data: {
             data: {
-              conversations: CONVERSATIONS.filter((c) => c.context === context),
+              conversations: [
+                ...(saved.length > 0 && context === 'ACTIVITY_CREATE'
+                  ? [
+                      {
+                        id: 'c-new',
+                        title: 'Conversa desta prévia',
+                        lastMessageAt: saved.at(-1)?.createdAt,
+                        context,
+                      },
+                    ]
+                  : []),
+                ...CONVERSATIONS.filter((c) => c.context === context),
+              ],
             },
           },
         };
+      }
+      if (url === '/ai-assistant/conversations/c-new') {
+        return { data: { data: { messages: saved } } };
       }
       if (url.startsWith('/ai-assistant/conversations/')) {
         return { data: { data: { messages: [] } } };
@@ -353,28 +404,33 @@ const buildFakeApi = (mode: FakeMode): BaseApiClient => {
         used += 1;
         const now = new Date().toISOString();
         const answer = answerFor(question, activityState);
+        const asked = {
+          id: `q-msg-${counter}`,
+          content: question,
+          createdAt: now,
+        };
+        const answered = {
+          id: `a-msg-${counter}`,
+          content: answer.content,
+          createdAt: now,
+          status: 'ok',
+          feedback: null,
+          sources: [],
+          actionPlanDraft: null,
+          insufficientData: answer.insufficientData ?? false,
+          actionPlanId: null,
+          activityProposal: answer.activityProposal ?? null,
+          themeSuggestions: answer.themeSuggestions ?? null,
+        };
+        // The backend keeps the proposal as the model made it, whatever the
+        // screen managed to put into the preview
+        saved.push({ ...asked, role: 'user' }, { ...answered, role: 'model' });
         return {
           data: {
             data: {
               conversationId: 'c-new',
-              question: {
-                id: `q-msg-${counter}`,
-                content: question,
-                createdAt: now,
-              },
-              answer: {
-                id: `a-msg-${counter}`,
-                content: answer.content,
-                createdAt: now,
-                status: 'ok',
-                feedback: null,
-                sources: [],
-                actionPlanDraft: null,
-                insufficientData: answer.insufficientData ?? false,
-                actionPlanId: null,
-                activityProposal: answer.activityProposal ?? null,
-                themeSuggestions: answer.themeSuggestions ?? null,
-              },
+              question: asked,
+              answer: answered,
               usage: {
                 questionsUsed: used,
                 questionsLimit: 100,

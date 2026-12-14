@@ -9,6 +9,7 @@ import {
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
 import type { BaseApiClient } from '../../types/api';
+import type { AiAssistantMessage } from '../../types/aiAssistant';
 import { AiAssistantProvider } from './AiAssistantProvider';
 import { AiAssistantButton, AiAssistantPanel } from './AiAssistantPanel';
 import { AiAssistantLoading } from './AiAssistantParts';
@@ -723,7 +724,11 @@ describe('AiAssistantPanel in "Criar atividade" (AE-3409)', () => {
   const renderActivityPanel = ({
     api = makeApi(),
     renderComposer,
-    onAnswer = jest.fn(),
+    // The screen puts every proposed question into the preview
+    onAnswer = jest.fn((answer: AiAssistantMessage) => ({
+      ...answer,
+      appliedActivityProposal: answer.activityProposal ?? undefined,
+    })),
     blockedReason,
   }: {
     api?: ReturnType<typeof makeApi>;
@@ -921,7 +926,7 @@ describe('AiAssistantPanel in "Criar atividade" (AE-3409)', () => {
     await act(async () =>
       landed({
         ...PROPOSAL_ANSWER,
-        activityProposal: {
+        appliedActivityProposal: {
           add: [],
           replace: [{ outQuestionId: 'q-1', inQuestionId: 'q-3' }],
         },
@@ -944,7 +949,7 @@ describe('AiAssistantPanel in "Criar atividade" (AE-3409)', () => {
   it('shows no result when nothing entered the preview', async () => {
     const onAnswer = jest.fn(async () => ({
       ...PROPOSAL_ANSWER,
-      activityProposal: { add: [], replace: [] },
+      appliedActivityProposal: { add: [], replace: [] },
     }));
     renderActivityPanel({ api: makeApi({ post: proposalPost() }), onAnswer });
     await openActivity();
@@ -1007,6 +1012,187 @@ describe('AiAssistantPanel in "Criar atividade" (AE-3409)', () => {
     await userEvent.click(ask);
     expect(api.post).not.toHaveBeenCalled();
     expect(screen.queryByText('Crie uma atividade')).not.toBeInTheDocument();
+  });
+
+  /** "Frações" of another subject, as #1073 suggests it */
+  const THEMES_ANSWER = {
+    ...ANSWER,
+    id: 'a-themes',
+    content: 'Gostaria de criar a atividade com quais desses outros temas?',
+    actionPlanDraft: null,
+    sources: [],
+    insufficientData: true,
+    themeSuggestions: {
+      themeOptions: [
+        {
+          id: 't-fracoes',
+          level: 'TOPIC',
+          text: 'Frações',
+          filters: { subjectId: ['s-mat'], topicId: ['t-fracoes'] },
+        },
+        {
+          id: 'c-porcentagem',
+          level: 'CONTENT',
+          text: 'Porcentagem',
+          filters: {
+            subjectId: ['s-mat'],
+            topicId: ['t-razao'],
+            subtopicId: ['st-razao'],
+            contentId: ['c-porcentagem'],
+          },
+        },
+      ],
+      sources: [],
+    },
+  };
+
+  /** A POST of the assistant answering with `answer` */
+  const answered = (answer: object, id: string) => ({
+    data: {
+      data: {
+        conversationId: 'c-1',
+        question: {
+          id: `q-${id}`,
+          content: 'Pergunta',
+          createdAt: '2026-12-14T12:00:00.000Z',
+        },
+        answer: { ...answer, id: `a-${id}` },
+        usage: USAGE,
+      },
+    },
+  });
+
+  /** The screen's filters of a request of topics: theirs, the rest kept */
+  const SCREEN_WITH_BANK = {
+    ...ACTIVITY_STATE,
+    filters: {
+      questionType: ['ALTERNATIVA'],
+      questionBankYearId: ['enem-2026'],
+      subjectId: ['s-1'],
+      topicId: ['t-1'],
+    },
+  };
+
+  const pickThemesAndSend = async () => {
+    const themes = await screen.findByTestId('ai-assistant-themes');
+    await userEvent.click(
+      within(themes).getByRole('button', { name: 'Frações' })
+    );
+    await userEvent.click(
+      within(themes).getByRole('button', { name: 'Porcentagem' })
+    );
+    await userEvent.click(
+      within(themes).getByRole('button', {
+        name: 'Crie com temas selecionados',
+      })
+    );
+  };
+
+  const TOPICS_FILTERS = {
+    questionType: ['ALTERNATIVA'],
+    questionBankYearId: ['enem-2026'],
+    subjectId: ['s-mat'],
+    topicId: ['t-fracoes', 't-razao'],
+    subtopicId: ['st-razao'],
+    contentId: ['c-porcentagem'],
+  };
+
+  it('searches the topics picked with their filters, keeping the rest of the screen (#1073)', async () => {
+    const api = makeApi({
+      post: jest
+        .fn()
+        .mockResolvedValueOnce(answered(THEMES_ANSWER, 'themes'))
+        .mockResolvedValueOnce(answered(PROPOSAL_ANSWER, 'built')),
+    });
+    const { getActivityState } = renderActivityPanel({ api });
+    getActivityState.mockReturnValue(SCREEN_WITH_BANK);
+    await openActivity();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Crie uma atividade sobre evolução{Enter}'
+    );
+    await pickThemesAndSend();
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(2));
+    expect(api.post).toHaveBeenLastCalledWith('/ai-assistant/messages', {
+      question: 'Crie com temas selecionados: Frações e Porcentagem.',
+      conversationId: 'c-1',
+      context: 'ACTIVITY_CREATE',
+      activityState: { ...SCREEN_WITH_BANK, filters: TOPICS_FILTERS },
+    });
+    // The screen's own filters are left as they were
+    expect(SCREEN_WITH_BANK.filters.subjectId).toEqual(['s-1']);
+  });
+
+  it('asks again with the same topics from the error card', async () => {
+    const api = makeApi({
+      post: jest
+        .fn()
+        .mockResolvedValueOnce(answered(THEMES_ANSWER, 'themes'))
+        .mockRejectedValueOnce({ response: { status: 502, data: {} } })
+        .mockResolvedValueOnce(answered(PROPOSAL_ANSWER, 'built')),
+    });
+    const { getActivityState } = renderActivityPanel({ api });
+    getActivityState.mockReturnValue(SCREEN_WITH_BANK);
+    await openActivity();
+    await userEvent.type(
+      screen.getByLabelText('Mensagem para o assistente'),
+      'Crie uma atividade sobre evolução{Enter}'
+    );
+    await pickThemesAndSend();
+    const card = await screen.findByTestId('ai-assistant-answer-error');
+
+    await userEvent.click(
+      within(card).getByRole('button', { name: 'Tentar novamente' })
+    );
+
+    await waitFor(() => expect(api.post).toHaveBeenCalledTimes(3));
+    expect(api.post).toHaveBeenLastCalledWith(
+      '/ai-assistant/messages',
+      expect.objectContaining({
+        question: 'Crie com temas selecionados: Frações e Porcentagem.',
+        activityState: { ...SCREEN_WITH_BANK, filters: TOPICS_FILTERS },
+      })
+    );
+  });
+
+  it('tells a proposal reopened from the history as a suggestion, not as added', async () => {
+    const working = makeApi();
+    const api = makeApi({
+      get: jest.fn(async (url: string) => {
+        if (url === '/ai-assistant/conversations/c-9') {
+          return {
+            data: {
+              data: {
+                messages: [
+                  {
+                    id: 'q-9',
+                    role: 'user',
+                    content: 'Crie uma atividade',
+                    createdAt: '2026-12-14T12:00:00Z',
+                  },
+                  { ...PROPOSAL_ANSWER, id: 'a-9', role: 'model' },
+                ],
+              },
+            },
+          };
+        }
+        return working.get(url);
+      }),
+    });
+    renderActivityPanel({ api });
+    await openActivity();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Mostrar histórico' })
+    );
+    await userEvent.click(await screen.findByText('Conversa antiga'));
+
+    expect(
+      await screen.findByTestId('ai-assistant-activity-suggested')
+    ).toHaveTextContent('O assistente sugeriu 1 questão para a atividade.');
+    expect(
+      screen.queryByTestId('ai-assistant-activity-added')
+    ).not.toBeInTheDocument();
   });
 
   it('says the activity could not be generated when the bank fails', async () => {
