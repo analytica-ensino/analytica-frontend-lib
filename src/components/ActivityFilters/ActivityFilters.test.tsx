@@ -612,6 +612,77 @@ describe('ActivityFilters', () => {
     });
   });
 
+  describe('Selection labels (AE-3409)', () => {
+    it('emits the names of what is selected, in the categories order', async () => {
+      const onSelectionLabelsChange = jest.fn();
+      mockUseActivityFiltersDataReturn = {
+        ...buildMockReturn(),
+        knowledgeCategories: baseState.knowledgeCategories.map((category) =>
+          category.key === 'tema'
+            ? { ...category, selectedIds: ['topic-2', 'topic-1'] }
+            : category
+        ),
+      } as typeof mockUseActivityFiltersDataReturn;
+
+      renderComponent({
+        onSelectionLabelsChange,
+        initialFilters: {
+          types: [QUESTION_TYPE.ALTERNATIVA],
+          bankIds: ['bank1'],
+          yearIds: ['year1'],
+          subjectIds: ['subject2'],
+          topicIds: [],
+          subtopicIds: [],
+          contentIds: [],
+        },
+      });
+
+      await waitFor(() => {
+        expect(onSelectionLabelsChange).toHaveBeenLastCalledWith({
+          types: [QUESTION_TYPE.ALTERNATIVA],
+          banks: ['Banca 1'],
+          years: ['2023'],
+          subjects: ['Português'],
+          topics: ['Topic 1', 'Topic 2'],
+          subtopics: [],
+          contents: [],
+        });
+      });
+    });
+
+    it('emits only when a name changes', async () => {
+      const onSelectionLabelsChange = jest.fn();
+      const { rerender } = renderComponent({ onSelectionLabelsChange });
+
+      await waitFor(() => {
+        expect(onSelectionLabelsChange).toHaveBeenCalledTimes(1);
+      });
+      expect(onSelectionLabelsChange).toHaveBeenLastCalledWith(
+        expect.objectContaining({ subjects: [], banks: [] })
+      );
+
+      const latest = jest.fn();
+      rerender(
+        <ActivityFilters
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          apiClient={{} as any}
+          onFiltersChange={jest.fn()}
+          onSelectionLabelsChange={latest}
+        />
+      );
+      expect(latest).not.toHaveBeenCalled();
+
+      toggleSubject('subject1');
+
+      await waitFor(() => {
+        expect(latest).toHaveBeenLastCalledWith(
+          expect.objectContaining({ subjects: ['Matemática'] })
+        );
+      });
+      expect(onSelectionLabelsChange).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('Initial bank and year filters', () => {
     it('should skip bank filters when both bankIds and yearIds are empty', async () => {
       const onFiltersChange = jest.fn();

@@ -1,4 +1,11 @@
-import { useCallback, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react';
 import Button from '../Button/Button';
 import Text from '../Text/Text';
@@ -13,6 +20,12 @@ import { cn } from '../../utils/utils';
 
 const MIN_HEIGHT = 40;
 const MAX_HEIGHT = 120;
+
+/** What the screen reader hears while dictating */
+const DICTATION_ANNOUNCEMENTS: Partial<Record<DictationStatus, string>> = {
+  [DictationStatus.RECORDING]: 'Gravando áudio',
+  [DictationStatus.STOPPING]: 'Transcrevendo o áudio',
+};
 
 /**
  * Props for the chatbot text input
@@ -29,9 +42,22 @@ export interface ChatbotInputProps {
   /** Extra classes of the send button */
   sendButtonClassName?: string;
   /**
+   * The text, when the host fills it too (suggestion chips, AE-3409); left
+   * out, the input keeps its own
+   */
+  value?: string;
+  /** Every change of the text, typed, dictated or sent */
+  onValueChange?: (value: string) => void;
+  /**
+   * Shown instead of the send button while the field is empty (AE-3409);
+   * the send button comes back with the first letter. The dictation's
+   * microphone takes this place when `dictation` is on and available
+   */
+  idleAction?: ReactNode;
+  /**
    * Voice dictation (AE-3411): the microphone takes the send button's place
    * while the field is empty. Off by default; hidden where the browser has
-   * no speech recognition
+   * no speech recognition or cannot transcribe
    */
   dictation?: boolean;
 }
@@ -51,43 +77,76 @@ export default function ChatbotInput({
   minHeight = MIN_HEIGHT,
   sendIconWeight = 'fill',
   sendButtonClassName,
+  value: controlledValue,
+  onValueChange,
+  idleAction,
   dictation = false,
 }: Readonly<ChatbotInputProps>) {
-  const [value, setValue] = useState('');
+  const [ownValue, setOwnValue] = useState('');
+  const value = controlledValue ?? ownValue;
+  // The text right now, for the transcript that arrives after a render
+  const valueRef = useRef(value);
+  valueRef.current = value;
+  const setValue = useCallback(
+    (next: string) => {
+      valueRef.current = next;
+      if (controlledValue === undefined) setOwnValue(next);
+      onValueChange?.(next);
+    },
+    [controlledValue, onValueChange]
+  );
+
   const textAreaRef = useRef<HTMLTextAreaElement>(null);
+  // The transcript lands in the field: focus it once the bar gives way
+  const focusFieldRef = useRef(false);
   const speech = useSpeechDictation({
     // Into the field, after what was there, to be edited: never sent alone
     onTranscript: (transcript) => {
-      setValue((current) => appendTranscript(current, transcript));
-      requestAnimationFrame(() => textAreaRef.current?.focus());
+      setValue(appendTranscript(valueRef.current, transcript));
+      focusFieldRef.current = true;
     },
   });
-  const isRecording = dictation && speech.status === DictationStatus.RECORDING;
-  const showMicrophone =
+  const isDictating =
     dictation &&
-    !isRecording &&
+    (speech.status === DictationStatus.RECORDING ||
+      speech.status === DictationStatus.STOPPING);
+  const isStopping = speech.status === DictationStatus.STOPPING;
+
+  useEffect(() => {
+    if (isDictating || !focusFieldRef.current) return;
+    focusFieldRef.current = false;
+    textAreaRef.current?.focus();
+  }, [isDictating]);
+
+  const isEmpty = value.trim().length === 0;
+  const canDictate =
+    dictation &&
+    !isDictating &&
+    !disabled &&
+    isEmpty &&
     speech.status !== DictationStatus.UNSUPPORTED &&
-    speech.status !== DictationStatus.UNAVAILABLE &&
-    value.trim().length === 0;
+    speech.status !== DictationStatus.UNAVAILABLE;
+  const showIdleAction =
+    !canDictate && Boolean(idleAction) && !disabled && isEmpty;
+  // While recording, send is active as in the Figma: it stops, waits for
+  // the last words and sends them with what the field holds
+  const isSendDisabled = disabled || isStopping || (!isDictating && isEmpty);
 
-  // While recording, send is active as in the Figma: it stops and sends
-  // what the field holds plus what was heard
-  const isSendDisabled =
-    disabled || (!isRecording && value.trim().length === 0);
-
-  const submit = useCallback(() => {
+  const submit = useCallback(async () => {
     // O botão de enviar não usa `disabled` nem `aria-disabled` (ver o
     // comentário no `<Button>` abaixo), então o clique continua chegando até
     // aqui mesmo com o botão desabilitado — esta guarda é o que impede o
     // envio. Vale também para o Enter no textarea.
     if (isSendDisabled) return;
-    const text = isRecording
-      ? appendTranscript(value, speech.stop())
-      : value.trim();
+    let text = value.trim();
+    if (isDictating) {
+      const typed = valueRef.current;
+      text = appendTranscript(typed, await speech.stop());
+    }
     if (!text) return;
     onSend(text);
     setValue('');
-  }, [isRecording, isSendDisabled, onSend, speech, value]);
+  }, [isDictating, isSendDisabled, onSend, setValue, speech, value]);
 
   const handleKeyDown = useCallback(
     (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -103,20 +162,52 @@ export default function ChatbotInput({
     [submit]
   );
 
+  let action: ReactNode = (
+    <Button
+      variant="raw"
+      type="button"
+      onClick={submit}
+      data-disabled={isSendDisabled}
+      aria-label={
+        isSendDisabled ? 'Enviar mensagem, desabilitado' : 'Enviar mensagem'
+      }
+      className={cn(
+        'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full',
+        'bg-primary-500 text-white transition-colors',
+        'hover:bg-primary-600',
+        'data-[disabled=true]:bg-background-200 data-[disabled=true]:text-text-500 data-[disabled=true]:cursor-not-allowed',
+        'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300',
+        sendButtonClassName
+      )}
+    >
+      <PaperPlaneTiltIcon
+        size={20}
+        weight={sendIconWeight}
+        aria-hidden="true"
+      />
+    </Button>
+  );
+  if (canDictate) {
+    action = <DictationButton status={speech.status} onStart={speech.start} />;
+  } else if (showIdleAction) {
+    action = idleAction;
+  }
+
   const row = (
     <div
       className={cn(
         'flex items-center gap-2 border-t border-background-200 bg-background p-3',
-        isRecording && 'gap-6',
+        isDictating && 'gap-6',
         className
       )}
     >
       {/* `TextArea` wraps its <textarea> in a flex column, so `flex-1`
           needs to live on this outer wrapper — passing it via
           `className` would only affect the inner element. */}
-      {isRecording ? (
+      {isDictating ? (
         <DictationRecordingBar
           stream={speech.stream}
+          stopping={isStopping}
           onCancel={speech.cancel}
           onStop={speech.stop}
         />
@@ -153,37 +244,7 @@ export default function ChatbotInput({
           O ícone é decorativo e vai `aria-hidden`: o rótulo do botão já diz o
           que ele faz, e sem isso o Safari expõe o `<svg>` como um grupo no
           conteúdo do botão — era de onde vinha o "grupo" no fim da leitura. */}
-      {showMicrophone ? (
-        <DictationButton
-          status={speech.status}
-          onStart={speech.start}
-          disabled={disabled}
-        />
-      ) : (
-        <Button
-          variant="raw"
-          type="button"
-          onClick={submit}
-          data-disabled={isSendDisabled}
-          aria-label={
-            isSendDisabled ? 'Enviar mensagem, desabilitado' : 'Enviar mensagem'
-          }
-          className={cn(
-            'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-full',
-            'bg-primary-500 text-white transition-colors',
-            'hover:bg-primary-600',
-            'data-[disabled=true]:bg-background-200 data-[disabled=true]:text-text-500 data-[disabled=true]:cursor-not-allowed',
-            'focus:outline-none focus-visible:ring-2 focus-visible:ring-primary-300',
-            sendButtonClassName
-          )}
-        >
-          <PaperPlaneTiltIcon
-            size={20}
-            weight={sendIconWeight}
-            aria-hidden="true"
-          />
-        </Button>
-      )}
+      {action}
     </div>
   );
 
@@ -193,7 +254,7 @@ export default function ChatbotInput({
       <DictationStatusMessage status={speech.status} />
       {row}
       <Text as="span" aria-live="polite" className="sr-only">
-        {isRecording ? 'Gravando áudio' : ''}
+        {DICTATION_ANNOUNCEMENTS[speech.status] ?? ''}
       </Text>
     </div>
   );

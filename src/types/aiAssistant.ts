@@ -65,6 +65,90 @@ export interface AiAssistantActionPlanDraft {
   suggestedDeadline: string | null;
 }
 
+/**
+ * Where the assistant is used (AE-3406). A conversation belongs to one
+ * context for good: the reports assistant and the one in "Criar atividade"
+ * have their own history and share the monthly questions.
+ */
+export const AI_ASSISTANT_CONTEXT = {
+  REPORTS: 'REPORTS',
+  ACTIVITY_CREATE: 'ACTIVITY_CREATE',
+} as const;
+
+export type AiAssistantContextType =
+  (typeof AI_ASSISTANT_CONTEXT)[keyof typeof AI_ASSISTANT_CONTEXT];
+
+/** The question filters on "Criar atividade", named as POST /questions/list reads them */
+export interface AiAssistantActivityFilters {
+  questionType?: string[];
+  questionBankYearId?: string[];
+  areaKnowledgeId?: string[];
+  subjectId?: string[];
+  topicId?: string[];
+  subtopicId?: string[];
+  contentId?: string[];
+}
+
+/** The activity on screen, sent with every question of "Criar atividade" */
+export interface AiAssistantActivityState {
+  /** Activity or exam */
+  activityType: 'ATIVIDADE' | 'PROVA';
+  /** The draft on screen; missing before its first save */
+  draftId?: string;
+  /** The questions in the preview, in order */
+  questionIds: string[];
+  filters: AiAssistantActivityFilters;
+}
+
+/** One question of the preview swapped for another (AE-3407) */
+export interface AiAssistantActivityReplacement {
+  /** In the preview now */
+  outQuestionId: string;
+  /** Takes its place */
+  inQuestionId: string;
+}
+
+/**
+ * The questions an answer puts into the preview of "Criar atividade"
+ * (AE-3407). Nothing is saved by the assistant: the screen adds them as a
+ * manual addition would.
+ */
+export interface AiAssistantActivityProposal {
+  /** Questions to add after the preview's, in order */
+  add: string[];
+  /** Questions to swap, each keeping the position of the one it replaces */
+  replace: AiAssistantActivityReplacement[];
+}
+
+/** A topic the person can pick to build the activity on (AE-3408) */
+export interface AiAssistantThemeOption {
+  /** Id of the topic, subtopic or content */
+  id: string;
+  /** TOPIC, SUBTOPIC or CONTENT */
+  level: string;
+  text: string;
+}
+
+/** One line of "Fontes usadas" of a suggested topic (AE-3408) */
+export interface AiAssistantThemeSource {
+  /** The option this line backs */
+  themeId: string;
+  /** The class the numbers are from */
+  className: string;
+  /** "20 estudantes erraram questões sobre Frações" */
+  data: string;
+  /** The activities the wrong answers came from */
+  activityTitles: string[];
+  /** "Dados consultados em" (ISO) */
+  consultedAt: string;
+}
+
+/** Topics the students need to practise, suggested when the data asked for is not enough (AE-3408) */
+export interface AiAssistantThemeSuggestions {
+  themeOptions: AiAssistantThemeOption[];
+  sources: AiAssistantThemeSource[];
+}
+
 /** A message on the panel */
 export interface AiAssistantMessage {
   id: string;
@@ -77,6 +161,10 @@ export interface AiAssistantMessage {
   actionPlanDraft: AiAssistantActionPlanDraft | null;
   insufficientData: boolean;
   actionPlanId: string | null;
+  /** Questions for the preview of "Criar atividade" (AE-3407) */
+  activityProposal?: AiAssistantActivityProposal | null;
+  /** Topics to pick from in "Criar atividade" (AE-3408) */
+  themeSuggestions?: AiAssistantThemeSuggestions | null;
   /** Front only: the answer could not be generated (502) */
   failed?: boolean;
 }
@@ -103,6 +191,17 @@ export interface AiAssistantExchange {
   question: AiAssistantMessage;
   answer: AiAssistantMessage;
   usage: AiAssistantUsage;
+}
+
+/**
+ * The most critical topic of the students in the caller's scope, for the
+ * insight card of "Criar atividade" (AE-3408)
+ */
+export interface AiAssistantWeakTopicInsight {
+  /** "A turma A do 3º ano está com mais dificuldade em Frações." */
+  text: string;
+  /** The topic, subtopic or content name, for the prompt it fills */
+  topicName: string;
 }
 
 /** A refusal of POST /ai-assistant/messages the panel shows */

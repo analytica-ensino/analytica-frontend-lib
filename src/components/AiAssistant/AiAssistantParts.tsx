@@ -65,22 +65,25 @@ export const AiAssistantQuestion = ({
 /** Waiting for the answer: the typing dots and sentences that take turns */
 export const AiAssistantLoading = ({
   intervalMs = 2500,
+  messages = AI_ASSISTANT_LOADING_MESSAGES,
 }: {
   intervalMs?: number;
+  /** The sentences, by context ("Procurando questões..." in "Criar atividade") */
+  messages?: readonly string[];
 }) => {
   const [index, setIndex] = useState(0);
   useEffect(() => {
     const timer = setInterval(
-      () => setIndex((i) => (i + 1) % AI_ASSISTANT_LOADING_MESSAGES.length),
+      () => setIndex((i) => (i + 1) % messages.length),
       intervalMs
     );
     return () => clearInterval(timer);
-  }, [intervalMs]);
+  }, [intervalMs, messages.length]);
   return (
     <div className="flex items-center gap-3" data-testid="ai-assistant-loading">
       <ChatbotTypingIndicator />
       <Text size="sm" className="text-text-600">
-        {AI_ASSISTANT_LOADING_MESSAGES[index]}
+        {messages[index % messages.length]}
       </Text>
     </div>
   );
@@ -104,16 +107,24 @@ export const AiAssistantUsageBadge = ({
 
 const SUGGESTION_ICONS = [ExamIcon, BookOpenIcon, FileTextIcon];
 
+/** What the assistant is for, under the greeting of the reports */
+export const AI_ASSISTANT_WELCOME_DESCRIPTION =
+  'Consulte dados, identifique oportunidades e transforme necessidades em ações.';
+
 /** A new conversation: greeting, balance and suggested questions */
 export const AiAssistantWelcome = ({
   firstName,
   usage,
+  description = AI_ASSISTANT_WELCOME_DESCRIPTION,
   suggestions,
   disabled,
   onSuggestion,
 }: {
   firstName: string;
   usage: AiAssistantUsage | null;
+  /** The text under the greeting */
+  description?: string;
+  /** None leaves the card alone ("Criar atividade") */
   suggestions: readonly string[];
   disabled: boolean;
   onSuggestion: (question: string) => void;
@@ -130,45 +141,46 @@ export const AiAssistantWelcome = ({
           : 'Como posso ajudar?'}
       </Text>
       <Text size="md" className="text-text-700">
-        Consulte dados, identifique oportunidades e transforme necessidades em
-        ações.
+        {description}
       </Text>
     </div>
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-rows-2">
-      {suggestions.map((question, index) => {
-        const Icon = SUGGESTION_ICONS[index % SUGGESTION_ICONS.length];
-        return (
-          <Button
-            key={question}
-            variant="raw"
-            disabled={disabled}
-            onClick={() => onSuggestion(question)}
-            className={cn(
-              'flex flex-col items-start gap-3 rounded-xl bg-background-50 p-4 text-left',
-              'hover:bg-background-100 disabled:cursor-not-allowed disabled:opacity-60',
-              index === 0 && 'sm:row-span-2'
-            )}
-          >
-            <Icon size={20} className="text-primary-600" aria-hidden />
-            <span
+    {suggestions.length > 0 && (
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:grid-rows-2">
+        {suggestions.map((question, index) => {
+          const Icon = SUGGESTION_ICONS[index % SUGGESTION_ICONS.length];
+          return (
+            <Button
+              key={question}
+              variant="raw"
+              disabled={disabled}
+              onClick={() => onSuggestion(question)}
               className={cn(
-                'flex w-full flex-1 justify-between gap-2',
-                index === 0 ? 'flex-col' : 'items-end'
+                'flex flex-col items-start gap-3 rounded-xl bg-background-50 p-4 text-left',
+                'hover:bg-background-100 disabled:cursor-not-allowed disabled:opacity-60',
+                index === 0 && 'sm:row-span-2'
               )}
             >
-              <Text size="sm" weight="bold" className="text-text-950">
-                {question}
-              </Text>
-              <CaretRightIcon
-                size={18}
-                className="shrink-0 self-end"
-                aria-hidden
-              />
-            </span>
-          </Button>
-        );
-      })}
-    </div>
+              <Icon size={20} className="text-primary-600" aria-hidden />
+              <span
+                className={cn(
+                  'flex w-full flex-1 justify-between gap-2',
+                  index === 0 ? 'flex-col' : 'items-end'
+                )}
+              >
+                <Text size="sm" weight="bold" className="text-text-950">
+                  {question}
+                </Text>
+                <CaretRightIcon
+                  size={18}
+                  className="shrink-0 self-end"
+                  aria-hidden
+                />
+              </span>
+            </Button>
+          );
+        })}
+      </div>
+    )}
   </div>
 );
 

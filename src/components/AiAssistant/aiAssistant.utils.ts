@@ -30,6 +30,13 @@ export const AI_ASSISTANT_LOADING_MESSAGES = [
   'Organizando a resposta...',
 ] as const;
 
+/** The same while "Criar atividade" builds the activity (Figma, AE-3409) */
+export const AI_ASSISTANT_ACTIVITY_LOADING_MESSAGES = [
+  'Procurando questões...',
+  'Montando a atividade...',
+  'Verificando informações...',
+] as const;
+
 const MONTHS = [
   'Janeiro',
   'Fevereiro',
@@ -223,3 +230,52 @@ export const isAiAssistantAnswerFailed = (
   message.role === AI_ASSISTANT_ROLE.ASSISTANT &&
   (message.failed === true ||
     message.status === AI_ASSISTANT_MESSAGE_STATUS.ERROR);
+
+/**
+ * The insight card's sentence (AE-3408): "A turma A do 3º ano está com mais
+ * dificuldade em Frações."
+ * @param {string} className - The class ("A")
+ * @param {string} schoolYearName - Its school year ("3º ano")
+ * @param {string} topicName - The topic, subtopic or content
+ * @returns {string} The sentence
+ */
+export const formatWeakTopicInsight = (
+  className: string,
+  schoolYearName: string,
+  topicName: string
+): string =>
+  `A turma ${className} do ${schoolYearName} está com mais dificuldade em ${topicName}.`;
+
+/**
+ * What the person answered to each answer: the question that came right
+ * after it. A quick reply of an answer already answered is spent, and the
+ * one picked shows selected (AE-3410).
+ * @param {AiAssistantMessage[]} messages - The conversation, in order
+ * @returns {Map<string, string>} The reply's text by the answer's id
+ */
+export const getAiAssistantReplies = (
+  messages: AiAssistantMessage[]
+): Map<string, string> => {
+  const replies = new Map<string, string>();
+  messages.forEach((message, index) => {
+    const next = messages[index + 1];
+    if (
+      message.role === AI_ASSISTANT_ROLE.ASSISTANT &&
+      next?.role === AI_ASSISTANT_ROLE.USER
+    ) {
+      replies.set(message.id, next.content);
+    }
+  });
+  return replies;
+};
+
+/**
+ * A list as a sentence says it: "Frações", "Frações e Porcentagem",
+ * "Frações, Porcentagem e Razão".
+ * @param {string[]} items - The items, in order
+ * @returns {string} The list
+ */
+export const formatAiAssistantList = (items: string[]): string => {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+};

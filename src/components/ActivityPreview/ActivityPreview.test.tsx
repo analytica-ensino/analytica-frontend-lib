@@ -35,6 +35,18 @@ jest.mock('../../index', () => {
     Text: asComponent('span'),
     Chips: asComponent('button'),
     Radio: asComponent('div'),
+    EmptyState: ({
+      title,
+      description,
+    }: {
+      title: string;
+      description: string;
+    }) => (
+      <div data-testid="empty-state">
+        <span>{title}</span>
+        <span>{description}</span>
+      </div>
+    ),
     IconRender: () => null,
     getSubjectColorWithOpacity: () => '#000000',
     useTheme: () => ({ theme: 'light' }),
@@ -475,5 +487,27 @@ describe('ActivityPreview', () => {
     expect(
       screen.getByTestId('activity-card-preview').getAttribute('data-solution')
     ).toBe('Resolucao X');
+  });
+
+  describe('when no question was added', () => {
+    it('tells to use the column beside by default', () => {
+      renderComponent({ questions: [] });
+
+      expect(screen.getByTestId('empty-state')).toHaveTextContent(
+        'Utilize a coluna ao lado para adicionar questões à atividade.'
+      );
+    });
+
+    it('shows the description given by the host (AE-3409)', () => {
+      renderComponent({
+        questions: [],
+        emptyDescription: 'Use o assistente de IA.',
+      });
+
+      expect(screen.getByTestId('empty-state')).toHaveTextContent(
+        'Use o assistente de IA.'
+      );
+      expect(screen.queryByTestId('questions-list')).not.toBeInTheDocument();
+    });
   });
 });

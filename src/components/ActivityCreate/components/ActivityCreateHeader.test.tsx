@@ -205,6 +205,59 @@ describe('ActivityCreateHeader', () => {
     ).toBeInTheDocument();
   });
 
+  describe('with the activity assistant (AE-3409)', () => {
+    it('should mention the assistant in the description only when it is on', () => {
+      const { rerender } = render(
+        <ActivityCreateHeader {...defaultProps} withAi />
+      );
+
+      expect(
+        screen.getByText(
+          'Crie uma atividade customizada adicionando questões manualmente, automaticamente, ou com IA.'
+        )
+      ).toBeInTheDocument();
+
+      rerender(
+        <ActivityCreateHeader {...defaultProps} withAi enableExamMode />
+      );
+
+      expect(
+        screen.getByText(
+          'Crie uma prova customizada adicionando questões manualmente, automaticamente, ou com IA.'
+        )
+      ).toBeInTheDocument();
+    });
+
+    it('should render the title action next to the title', () => {
+      render(
+        <ActivityCreateHeader
+          {...defaultProps}
+          titleAction={<button type="button">Criar com IA</button>}
+        />
+      );
+
+      const action = screen.getByRole('button', { name: 'Criar com IA' });
+      expect(action.parentElement).toHaveClass('ml-3', 'shrink-0');
+      expect(action.parentElement?.previousElementSibling).toHaveTextContent(
+        'Criar atividade'
+      );
+    });
+
+    it('should keep the stacked layout when the panel narrows the page', () => {
+      const { container, rerender } = render(
+        <ActivityCreateHeader {...defaultProps} />
+      );
+      const section = () => container.querySelector('section');
+
+      expect(section()?.className).toContain('min-[1200px]:h-[80px]');
+
+      rerender(<ActivityCreateHeader {...defaultProps} compact />);
+
+      expect(section()?.className).not.toContain('min-[1200px]');
+      expect(container.innerHTML).not.toContain('min-[1200px]');
+    });
+  });
+
   it('should work without onBack callback', () => {
     const propsWithoutOnBack = {
       ...defaultProps,
