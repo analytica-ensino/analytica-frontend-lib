@@ -420,7 +420,9 @@ test.describe('answers applied to the preview (AE-3410)', () => {
       ]);
 
     await themes.getByRole('button', { name: 'Seleção natural' }).click();
-    await themes.getByRole('button', { name: 'Frações' }).click();
+    await themes.getByRole('button', { name: 'Frações', exact: true }).click();
+    // A content inside "Frações" adds nothing: the whole topic is picked
+    await themes.getByRole('button', { name: 'Soma de frações' }).click();
     await themes
       .getByRole('button', { name: 'Crie com temas selecionados' })
       .click();
@@ -430,7 +432,7 @@ test.describe('answers applied to the preview (AE-3410)', () => {
     // topic levels; the question type picked on screen stays
     const [first, second] = (await readLog(page)).messages;
     expect(second.question).toBe(
-      'Crie com temas selecionados: Seleção natural e Frações.'
+      'Crie com temas selecionados: Seleção natural, Frações e Soma de frações.'
     );
     const { subjectId, ...screenRest } = first.activityState?.filters ?? {};
     expect(subjectId).toEqual(['biologia']);
@@ -442,7 +444,7 @@ test.describe('answers applied to the preview (AE-3410)', () => {
     });
     // Answered: the topics sent stay selected
     await expect(
-      themes.getByRole('button', { name: 'Frações' })
+      themes.getByRole('button', { name: 'Frações', exact: true })
     ).toHaveAttribute('aria-pressed', 'true');
     await expect(
       themes.getByRole('button', { name: 'Genética de populações' })

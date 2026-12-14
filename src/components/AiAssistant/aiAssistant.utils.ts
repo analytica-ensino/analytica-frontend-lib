@@ -3,6 +3,7 @@ import {
   AI_ASSISTANT_ROLE,
   type AiAssistantActivityFilters,
   type AiAssistantMessage,
+  type AiAssistantThemeFilters,
   type AiAssistantThemeOption,
   type AiAssistantSource,
   type AiAssistantUsage,
@@ -294,20 +295,63 @@ const AI_ASSISTANT_KNOWLEDGE_FILTERS = [
   'contentId',
 ] as const satisfies readonly (keyof AiAssistantActivityFilters)[];
 
+/** The chain of a suggested topic, from its subject down to its own level */
+const AI_ASSISTANT_THEME_CHAIN = [
+  'subjectId',
+  'topicId',
+  'subtopicId',
+  'contentId',
+] as const satisfies readonly (keyof AiAssistantThemeFilters)[];
+
+/**
+ * How deep a topic's chain goes: 0 for a subject, 3 for a content
+ * @param {AiAssistantThemeFilters} filters - The topic's filters
+ * @returns {number} The index of its deepest level with ids
+ */
+const themeDepth = (filters: AiAssistantThemeFilters): number =>
+  AI_ASSISTANT_THEME_CHAIN.reduce(
+    (depth, key, index) => ((filters[key]?.length ?? 0) > 0 ? index : depth),
+    -1
+  );
+
+/**
+ * Whether a topic picked already holds another one: "Números" holds "Soma de
+ * frações", a content inside it, and a subtopic holds its contents
+ * @param {AiAssistantThemeFilters} parent - The broader topic
+ * @param {AiAssistantThemeFilters} child - The narrower one
+ * @returns {boolean} True when the child is inside the parent's branch
+ */
+const themeCovers = (
+  parent: AiAssistantThemeFilters,
+  child: AiAssistantThemeFilters
+): boolean => {
+  const depth = themeDepth(parent);
+  if (depth < 0 || depth >= themeDepth(child)) return false;
+  return AI_ASSISTANT_THEME_CHAIN.slice(0, depth + 1).every((key) =>
+    (parent[key] ?? []).every((id) => child[key]?.includes(id))
+  );
+};
+
 /**
  * The filters a request of the topics picked searches with (AE-3410): each
- * level gathers the ids of every topic, each once. A topic without filters
- * (an older backend) adds nothing.
+ * level gathers the ids of every topic, each once. A topic inside another
+ * one picked is left out first: its subtopic or content would narrow the
+ * whole topic down to its own branch (the sibling subtopics would be lost).
+ * Narrowings of other branches stay. A topic without filters (an older
+ * backend) adds nothing.
  * @param {AiAssistantThemeOption[]} themes - The topics picked
  * @returns {AiAssistantActivityFilters | null} The filters, or null when no topic has any
  */
 export const combineAiAssistantThemeFilters = (
   themes: AiAssistantThemeOption[]
 ): AiAssistantActivityFilters | null => {
+  const chains = themes.flatMap(({ filters }) => (filters ? [filters] : []));
+  const broadest = chains.filter(
+    (child) => !chains.some((parent) => themeCovers(parent, child))
+  );
   const combined: AiAssistantActivityFilters = {};
-  themes.forEach(({ filters }) => {
-    const levels: AiAssistantActivityFilters = filters ?? {};
-    AI_ASSISTANT_KNOWLEDGE_FILTERS.forEach((key) => {
+  broadest.forEach((levels) => {
+    AI_ASSISTANT_THEME_CHAIN.forEach((key) => {
       const ids = levels[key];
       if (!ids?.length) return;
       combined[key] = [...new Set([...(combined[key] ?? []), ...ids])];

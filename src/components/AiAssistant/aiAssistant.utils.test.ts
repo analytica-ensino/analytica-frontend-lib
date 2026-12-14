@@ -192,6 +192,69 @@ describe('topics picked in "Criar atividade" (AE-3410)', () => {
     });
   });
 
+  describe('a topic picked with one inside it', () => {
+    const numeros = theme({ subjectId: ['s-mat'], topicId: ['t-numeros'] });
+    const fracoes = theme({
+      subjectId: ['s-mat'],
+      topicId: ['t-numeros'],
+      subtopicId: ['st-fracoes'],
+    });
+    const somaDeFracoes = theme({
+      subjectId: ['s-mat'],
+      topicId: ['t-numeros'],
+      subtopicId: ['st-fracoes'],
+      contentId: ['c-soma'],
+    });
+    const triangulos = theme({
+      subjectId: ['s-mat'],
+      topicId: ['t-geometria'],
+      subtopicId: ['st-areas'],
+      contentId: ['c-triangulos'],
+    });
+
+    it('keeps the whole topic, not just the branch of its content', () => {
+      const expected = { subjectId: ['s-mat'], topicId: ['t-numeros'] };
+      expect(combineAiAssistantThemeFilters([numeros, somaDeFracoes])).toEqual(
+        expected
+      );
+      expect(combineAiAssistantThemeFilters([somaDeFracoes, numeros])).toEqual(
+        expected
+      );
+    });
+
+    it('keeps the whole subtopic, not just one of its contents', () => {
+      expect(combineAiAssistantThemeFilters([somaDeFracoes, fracoes])).toEqual({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros'],
+        subtopicId: ['st-fracoes'],
+      });
+    });
+
+    it('keeps the narrowing of another branch', () => {
+      expect(
+        combineAiAssistantThemeFilters([numeros, somaDeFracoes, triangulos])
+      ).toEqual({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros', 't-geometria'],
+        subtopicId: ['st-areas'],
+        contentId: ['c-triangulos'],
+      });
+    });
+
+    it('does not take a sibling for a parent', () => {
+      const inteiros = theme({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros'],
+        subtopicId: ['st-inteiros'],
+      });
+      expect(combineAiAssistantThemeFilters([fracoes, inteiros])).toEqual({
+        subjectId: ['s-mat'],
+        topicId: ['t-numeros'],
+        subtopicId: ['st-fracoes', 'st-inteiros'],
+      });
+    });
+  });
+
   it('has nothing to send when no topic has filters', () => {
     expect(combineAiAssistantThemeFilters([theme()])).toBeNull();
     expect(combineAiAssistantThemeFilters([])).toBeNull();

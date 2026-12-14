@@ -29,7 +29,8 @@ import { DEFAULT_MODULES } from '../../types/modulesConfig';
  * - any request adds 3 questions;
  * - "Trocar questão", then "Questão 3", swaps the third one;
  * - a request about "fungos" has no data and offers another bank ("Sim");
- * - a request about "evolução" has no data and suggests topics;
+ * - a request about "evolução" has no data and suggests topics, one of them
+ *   of another subject and one inside another;
  * - in "Falha na primeira pergunta" the first question fails.
  *
  * Every request is logged in `window.__activityAssistantLog` for the browser
@@ -157,6 +158,18 @@ const THEMES: AiAssistantThemeSuggestions = {
       level: 'TOPIC',
       text: 'Frações',
       filters: { subjectId: ['matematica'], topicId: ['tema-fracoes'] },
+    },
+    // A content inside "Frações": picked with it, the whole topic stays
+    {
+      id: 'assunto-soma',
+      level: 'CONTENT',
+      text: 'Soma de frações',
+      filters: {
+        subjectId: ['matematica'],
+        topicId: ['tema-fracoes'],
+        subtopicId: ['subtema-operacoes'],
+        contentId: ['assunto-soma'],
+      },
     },
   ],
   sources: [
