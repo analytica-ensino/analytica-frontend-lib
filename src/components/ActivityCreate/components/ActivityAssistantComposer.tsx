@@ -152,6 +152,7 @@ export const ActivityAssistantComposer = ({
         sendButtonClassName={AI_ASSISTANT_SEND_BUTTON_CLASSES}
         idleAction={voiceButton}
         dictation={dictation}
+        sessionKey={state.conversationKey}
       />
       {isNewConversation && (
         <div

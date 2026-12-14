@@ -359,6 +359,51 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
     expect(FakeRecognition.last.abort).toHaveBeenCalled();
   });
 
+  it('drops a voice send when the conversation changes before the last words', async () => {
+    FakeRecognition.holdEnd = true;
+    const onSend = jest.fn();
+    const { rerender } = render(
+      <ChatbotInput onSend={onSend} dictation sessionKey="c-old" />
+    );
+    await record();
+    say('Pergunta da conversa antiga');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Enviar mensagem' })
+    );
+    const recognition = FakeRecognition.last;
+
+    // "Nova conversa" while the browser is still finishing
+    rerender(<ChatbotInput onSend={onSend} dictation sessionKey="new" />);
+    act(() => {
+      say('Pergunta da conversa antiga');
+      recognition.dispatchEvent(new Event('end'));
+    });
+
+    expect(await screen.findByRole('textbox')).toHaveValue('');
+    expect(recognition.abort).toHaveBeenCalled();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('leaves the microphone alone when the conversation changes while idle', async () => {
+    const { rerender } = render(
+      <ChatbotInput onSend={() => undefined} dictation sessionKey="new" />
+    );
+    await record();
+    act(() => {
+      const event = new Event('error');
+      Object.defineProperty(event, 'error', { value: 'network' });
+      FakeRecognition.last.dispatchEvent(event);
+    });
+    // The first answer gives the new conversation its id
+    rerender(
+      <ChatbotInput onSend={() => undefined} dictation sessionKey="c-1" />
+    );
+    expect(screen.getByTestId('dictation-unavailable')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Ditar mensagem' })
+    ).not.toBeInTheDocument();
+  });
+
   it('adds the transcript after what the host wrote meanwhile (controlled)', async () => {
     const changes: string[] = [];
     const Host = () => {

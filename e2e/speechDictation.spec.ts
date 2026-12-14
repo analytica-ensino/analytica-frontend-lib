@@ -25,6 +25,9 @@ type FakeSpeech = EventTarget & {
   stopped: boolean;
   /** Words delivered only after stop(), as Chrome may */
   lastWords: string;
+  /** Keeps the session open after stop() until `finish()` */
+  holdEnd: boolean;
+  finish: () => void;
   say: (transcript: string) => void;
   fail: (error: string) => void;
 };
@@ -45,6 +48,7 @@ const installFakeSpeech = () => {
     aborted = false;
     stopped = false;
     lastWords = '';
+    holdEnd = false;
 
     start() {
       window.__speech = this as unknown as FakeSpeech;
@@ -53,10 +57,12 @@ const installFakeSpeech = () => {
     // Like the browser: the last result and `end` come a moment after
     stop() {
       this.stopped = true;
-      setTimeout(() => {
-        if (this.lastWords) this.say(this.lastWords);
-        this.dispatchEvent(new Event('end'));
-      }, 200);
+      if (!this.holdEnd) setTimeout(() => this.finish(), 200);
+    }
+
+    finish() {
+      if (this.lastWords) this.say(this.lastWords);
+      this.dispatchEvent(new Event('end'));
     }
 
     abort() {
@@ -206,6 +212,37 @@ test.describe('dictation in the AI assistant', () => {
       page.getByText('Quais turmas foram pior no simulado?')
     ).toBeVisible();
     await expect(field(page)).toHaveValue('');
+    expect(await microphoneReleased(page)).toBe(true);
+  });
+
+  test('drops a voice send when the person opens another conversation meanwhile', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await page.getByRole('button', { name: 'Mostrar histórico' }).click();
+    await page.getByRole('button', { name: /^Desempenho do 3º A/ }).click();
+    await expect(
+      page.getByText('Como está o desempenho do 3º A?')
+    ).toBeVisible();
+
+    await record(page);
+    await page.evaluate(() => {
+      if (window.__speech) {
+        window.__speech.holdEnd = true;
+        window.__speech.lastWords = 'Pergunta da conversa antiga';
+      }
+    });
+    await page
+      .getByRole('button', { name: 'Enviar mensagem', exact: true })
+      .click();
+    // The browser is still finishing when the person starts a new one
+    await page.getByRole('button', { name: 'Nova conversa' }).click();
+    await page.evaluate(() => window.__speech?.finish());
+
+    await expect(page.getByText('Olá, Ana! Como posso ajudar?')).toBeVisible();
+    await expect(page.getByText('Pergunta da conversa antiga')).toHaveCount(0);
+    await expect(page.getByTestId('dictation-recording-bar')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__speech?.aborted)).toBe(true);
     expect(await microphoneReleased(page)).toBe(true);
   });
 

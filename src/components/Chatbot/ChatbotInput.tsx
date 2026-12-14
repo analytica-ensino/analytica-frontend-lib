@@ -60,6 +60,12 @@ export interface ChatbotInputProps {
    * no speech recognition or cannot transcribe
    */
   dictation?: boolean;
+  /**
+   * What the text goes to, such as the open conversation: when it changes,
+   * a dictation under way is cancelled, and a send waiting for its last words
+   * is dropped instead of reaching the new one
+   */
+  sessionKey?: string;
 }
 
 /**
@@ -81,6 +87,7 @@ export default function ChatbotInput({
   onValueChange,
   idleAction,
   dictation = false,
+  sessionKey,
 }: Readonly<ChatbotInputProps>) {
   const [ownValue, setOwnValue] = useState('');
   const value = controlledValue ?? ownValue;
@@ -112,6 +119,21 @@ export default function ChatbotInput({
       speech.status === DictationStatus.STOPPING);
   const isStopping = speech.status === DictationStatus.STOPPING;
 
+  // Another conversation: what was being dictated for the old one, and a
+  // send waiting for its last words, do not follow the person there
+  const sessionKeyRef = useRef(sessionKey);
+  const { cancel, status } = speech;
+  const isBusyRef = useRef(false);
+  isBusyRef.current =
+    status === DictationStatus.REQUESTING ||
+    status === DictationStatus.RECORDING ||
+    status === DictationStatus.STOPPING;
+  useEffect(() => {
+    if (sessionKeyRef.current === sessionKey) return;
+    sessionKeyRef.current = sessionKey;
+    if (isBusyRef.current) cancel();
+  }, [cancel, sessionKey]);
+
   useEffect(() => {
     if (isDictating || !focusFieldRef.current) return;
     focusFieldRef.current = false;
@@ -141,7 +163,11 @@ export default function ChatbotInput({
     let text = value.trim();
     if (isDictating) {
       const typed = valueRef.current;
-      text = appendTranscript(typed, await speech.stop());
+      const transcript = await speech.stop();
+      // Cancelled while the browser finished: by the person or because the
+      // conversation changed. Nothing goes out
+      if (transcript === null) return;
+      text = appendTranscript(typed, transcript);
     }
     if (!text) return;
     onSend(text);

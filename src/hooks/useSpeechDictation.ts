@@ -25,18 +25,19 @@ export interface UseSpeechDictationReturn {
   start: () => Promise<void>;
   /**
    * Stops listening and waits for the browser's last words: the transcript
-   * goes to `onTranscript` and the promise resolves with it (empty when
-   * nothing was heard or the dictation was cancelled meanwhile)
+   * goes to `onTranscript` and the promise resolves with it, empty when
+   * nothing was heard. `null` when the dictation was cancelled meanwhile
+   * (cancel, unmount, leaving the page): whatever waited on it should drop
    */
-  stop: () => Promise<string>;
+  stop: () => Promise<string | null>;
   /** Stops at once and throws the transcript away */
   cancel: () => void;
 }
 
 /** A stop waiting for the end of the recognition */
 interface PendingStop {
-  promise: Promise<string>;
-  resolve: (transcript: string) => void;
+  promise: Promise<string | null>;
+  resolve: (transcript: string | null) => void;
   timer: ReturnType<typeof setTimeout>;
 }
 
@@ -83,7 +84,7 @@ export function useSpeechDictation({
     setStream(null);
   }, []);
 
-  /** Lets go of everything; a stop still waiting gets nothing */
+  /** Lets go of everything; a stop still waiting is told it was cancelled */
   const release = useCallback(() => {
     sessionRef.current += 1;
     const recognition = recognitionRef.current;
@@ -94,7 +95,7 @@ export function useSpeechDictation({
     pendingStopRef.current = null;
     if (pending) {
       clearTimeout(pending.timer);
-      pending.resolve('');
+      pending.resolve(null);
     }
   }, [releaseMicrophone]);
 
@@ -116,13 +117,13 @@ export function useSpeechDictation({
     pending?.resolve(transcript);
   }, [release]);
 
-  const stop = useCallback((): Promise<string> => {
+  const stop = useCallback((): Promise<string | null> => {
     const recognition = recognitionRef.current;
     if (!recognition) return Promise.resolve('');
     if (pendingStopRef.current) return pendingStopRef.current.promise;
 
-    let resolve: (transcript: string) => void = () => {};
-    const promise = new Promise<string>((done) => {
+    let resolve: (transcript: string | null) => void = () => {};
+    const promise = new Promise<string | null>((done) => {
       resolve = done;
     });
     pendingStopRef.current = {

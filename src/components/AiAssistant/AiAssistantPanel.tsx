@@ -56,6 +56,12 @@ export interface AiAssistantComposerState {
   disabled: boolean;
   /** No question asked yet in the conversation on screen */
   isNewConversation: boolean;
+  /**
+   * The conversation on screen, for `ChatbotInput`'s `sessionKey`: a voice
+   * send still waiting for its last words is dropped when it changes
+   * (AE-3411)
+   */
+  conversationKey?: string;
   /** Asks a question */
   send: (question: string) => void;
 }
@@ -141,6 +147,8 @@ export const AiAssistantPanel = ({
   const { apiClient, usage, limitError, conversationId, showHistory } =
     assistant;
   const conversation = assistant.messages;
+  // The open conversation; a new one has no id yet
+  const conversationKey = conversationId ?? 'new';
   const isActivity = assistant.context === AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE;
 
   const outOfQuestions =
@@ -383,6 +391,7 @@ export const AiAssistantPanel = ({
                 renderComposer({
                   disabled: blocked || isSending,
                   isNewConversation: conversation.length === 0,
+                  conversationKey,
                   send: (text) => assistant.send(text),
                 })
               ) : (
@@ -395,6 +404,7 @@ export const AiAssistantPanel = ({
                   sendIconWeight="regular"
                   sendButtonClassName={AI_ASSISTANT_SEND_BUTTON_CLASSES}
                   dictation={dictation}
+                  sessionKey={conversationKey}
                 />
               )}
             </div>

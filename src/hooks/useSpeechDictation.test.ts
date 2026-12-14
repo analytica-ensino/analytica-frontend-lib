@@ -56,8 +56,8 @@ const setup = () => {
 const stopAndEnd = async (
   result: ReturnType<typeof setup>['result'],
   lastWords?: string
-): Promise<string> => {
-  let pending: Promise<string> = Promise.resolve('');
+): Promise<string | null> => {
+  let pending: Promise<string | null> = Promise.resolve('');
   act(() => {
     pending = result.current.stop();
   });
@@ -66,7 +66,7 @@ const stopAndEnd = async (
     if (lastWords) recognition().say(lastWords);
     recognition().dispatchEvent(new Event('end'));
   });
-  let transcript = '';
+  let transcript: string | null = '';
   await act(async () => {
     transcript = await pending;
   });
@@ -138,7 +138,7 @@ describe('useSpeechDictation', () => {
     const { result, onTranscript } = setup();
     await startRecording(result);
     // Nothing arrived while speaking: the browser sends it only after stop()
-    let pending: Promise<string> = Promise.resolve('');
+    let pending: Promise<string | null> = Promise.resolve('');
     act(() => {
       pending = result.current.stop();
     });
@@ -164,7 +164,7 @@ describe('useSpeechDictation', () => {
     const { result, onTranscript } = setup();
     await startRecording(result);
     act(() => recognition().say('Crie'));
-    let pending: Promise<string> = Promise.resolve('');
+    let pending: Promise<string | null> = Promise.resolve('');
     act(() => {
       pending = result.current.stop();
     });
@@ -183,7 +183,7 @@ describe('useSpeechDictation', () => {
     await startRecording(result);
     act(() => recognition().say('Crie'));
     FakeRecognition.failStop = true;
-    let transcript = '';
+    let transcript: string | null = '';
     await act(async () => {
       transcript = await result.current.stop();
     });
@@ -194,8 +194,8 @@ describe('useSpeechDictation', () => {
   it('stops once however often it is asked', async () => {
     const { result } = setup();
     await startRecording(result);
-    let first: Promise<string> = Promise.resolve('');
-    let second: Promise<string> = Promise.resolve('');
+    let first: Promise<string | null> = Promise.resolve('');
+    let second: Promise<string | null> = Promise.resolve('');
     act(() => {
       first = result.current.stop();
       second = result.current.stop();
@@ -217,12 +217,13 @@ describe('useSpeechDictation', () => {
     const { result, onTranscript } = setup();
     await startRecording(result);
     act(() => recognition().say('Crie'));
-    let pending: Promise<string> = Promise.resolve('');
+    let pending: Promise<string | null> = Promise.resolve('');
     act(() => {
       pending = result.current.stop();
     });
     act(() => result.current.cancel());
-    await expect(pending).resolves.toBe('');
+    // Cancelled, which is not the same as nothing heard
+    await expect(pending).resolves.toBeNull();
     expect(recognition().abort).toHaveBeenCalled();
     expect(onTranscript).not.toHaveBeenCalled();
     expect(result.current.status).toBe(DictationStatus.IDLE);
