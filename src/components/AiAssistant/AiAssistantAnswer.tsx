@@ -16,18 +16,38 @@ import Text from '../Text/Text';
 import { cn } from '../../utils/utils';
 import ChatbotContentRenderer from '../Chatbot/ChatbotContentRenderer';
 import {
+  AI_ASSISTANT_CONTEXT,
   AI_ASSISTANT_FEEDBACK,
+  type AiAssistantContextType,
   type AiAssistantFeedback,
+  type AiAssistantSendOptions,
   type AiAssistantMessage,
 } from '../../types/aiAssistant';
 import {
   formatAiAssistantDataUpdatedAt,
   isAiAssistantAnswerFailed,
 } from './aiAssistant.utils';
-import { AI_ASSISTANT_FAILED_MESSAGE } from './aiAssistantApi';
+import {
+  AI_ASSISTANT_ACTIVITY_FAILED_MESSAGE,
+  AI_ASSISTANT_FAILED_MESSAGE,
+} from './aiAssistantApi';
+import {
+  AiAssistantActivityInsufficientData,
+  AiAssistantActivityResult,
+  AiAssistantThemeSources,
+} from './AiAssistantActivityParts';
 
 export interface AiAssistantAnswerProps {
   message: AiAssistantMessage;
+  /**
+   * Where it was asked: "Criar atividade" draws what the answer put into the
+   * preview and its quick replies (AE-3410). The reports by default.
+   */
+  context?: AiAssistantContextType;
+  /** Sends a quick reply ("Sim", a topic, an adjustment) as the next question */
+  onQuickReply?: (text: string, options?: AiAssistantSendOptions) => void;
+  /** What the person answered next, once they did: the quick replies are spent */
+  reply?: string;
   onRate?: (feedback: AiAssistantFeedback | null) => void;
   /** "Criar plano de ação" / "Editar plano de ação" of the draft card */
   onOpenActionPlan?: (message: AiAssistantMessage) => void;
@@ -97,10 +117,13 @@ const InsufficientDataNotice = () => (
  */
 const FailedAnswer = ({
   message,
+  isActivity,
   onRetry,
   retryDisabled,
 }: {
   message: AiAssistantMessage;
+  /** "Criar atividade": the activity is what could not be generated */
+  isActivity: boolean;
   onRetry?: () => void;
   retryDisabled?: boolean;
 }) => (
@@ -118,11 +141,16 @@ const FailedAnswer = ({
           data-testid="ai-assistant-answer-error-icon"
         />
         <Text size="md" weight="bold" className="text-text-950">
-          Não foi possível gerar a resposta
+          {isActivity
+            ? 'Não foi possível gerar a atividade'
+            : 'Não foi possível gerar a resposta'}
         </Text>
       </div>
       <Text size="md" className="text-text-950">
-        {message.content || AI_ASSISTANT_FAILED_MESSAGE}
+        {message.content ||
+          (isActivity
+            ? AI_ASSISTANT_ACTIVITY_FAILED_MESSAGE
+            : AI_ASSISTANT_FAILED_MESSAGE)}
       </Text>
     </div>
     {onRetry && (
@@ -307,39 +335,67 @@ const Feedback = ({
 /**
  * One answer of the assistant: the AI strip, the markdown (tables included),
  * the plan draft, the sources and the rating. A failed answer, live or saved,
- * shows only the error card; one without enough data, its notice.
+ * shows only the error card; one without enough data, its notice. In "Criar
+ * atividade" it also shows what it put into the preview and the quick
+ * replies, which stay usable until the person answers (AE-3410).
  */
 export const AiAssistantAnswer = ({
   message,
+  context = AI_ASSISTANT_CONTEXT.REPORTS,
+  onQuickReply,
+  reply,
   onRate,
   onOpenActionPlan,
   onRetry,
   retryDisabled,
 }: Readonly<AiAssistantAnswerProps>) => {
+  const isActivity = context === AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE;
   if (isAiAssistantAnswerFailed(message)) {
     return (
       <FailedAnswer
         message={message}
+        isActivity={isActivity}
         onRetry={onRetry}
         retryDisabled={retryDisabled}
       />
     );
   }
 
-  return (
-    <div className="flex flex-col gap-6" data-testid="ai-assistant-answer">
-      <AiGeneratedBanner />
-      {message.insufficientData ? (
-        <InsufficientDataNotice />
-      ) : (
+  const quickReply = { onQuickReply, reply, disabled: retryDisabled };
+  const themeSources = message.themeSuggestions?.sources ?? [];
+  const renderContent = () => {
+    if (!message.insufficientData) {
+      return (
         <ChatbotContentRenderer
           content={message.content}
           className={ANSWER_CONTENT_CLASSES}
         />
+      );
+    }
+    if (!isActivity) return <InsufficientDataNotice />;
+    return (
+      <AiAssistantActivityInsufficientData
+        message={message}
+        className={ANSWER_CONTENT_CLASSES}
+        {...quickReply}
+      />
+    );
+  };
+
+  return (
+    <div className="flex flex-col gap-6" data-testid="ai-assistant-answer">
+      <AiGeneratedBanner />
+      {renderContent()}
+      {isActivity && (
+        <AiAssistantActivityResult message={message} {...quickReply} />
       )}
       <ActionPlanCard message={message} onOpen={onOpenActionPlan} />
       <hr className="border-border-200" />
-      <SourcesAccordion message={message} />
+      {isActivity && themeSources.length > 0 ? (
+        <AiAssistantThemeSources sources={themeSources} />
+      ) : (
+        <SourcesAccordion message={message} />
+      )}
       {onRate && <Feedback value={message.feedback} onRate={onRate} />}
     </div>
   );

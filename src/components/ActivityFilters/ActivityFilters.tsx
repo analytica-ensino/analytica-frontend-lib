@@ -23,6 +23,7 @@ import { useQuestionFiltersStore } from '../../store/questionFiltersStore';
 import { questionTypeLabels } from '../../types/questionTypes';
 import type {
   ActivityFiltersData,
+  ActivityFiltersLabels,
   Bank,
   BankYear,
 } from '../../types/activityFilters';
@@ -91,6 +92,20 @@ const hasYearMatches = (
       category.key === 'ano' &&
       (category.itens ?? []).some((item) => derivedYearIds.includes(item.id))
   );
+};
+
+/**
+ * The names of the items selected in one category of the filter
+ * @param categories - The filter's categories
+ * @param key - The category ('banca', 'tema'...)
+ * @returns The names, in the category's order
+ */
+const selectedNamesOf = (categories: CategoryConfig[], key: string) => {
+  const category = categories.find((item) => item.key === key);
+  const selected = new Set(category?.selectedIds ?? []);
+  return (category?.itens ?? [])
+    .filter((item) => selected.has(item.id))
+    .map((item) => item.name);
 };
 
 /**
@@ -255,6 +270,11 @@ export interface ActivityFiltersProps {
   allowedQuestionTypes?: QUESTION_TYPE[];
   onClearFilters?: () => void;
   onApplyFilters?: () => void;
+  /**
+   * The names of what is selected, whenever they change: "Criar atividade"
+   * with AI writes them into the prompt (AE-3409)
+   */
+  onSelectionLabelsChange?: (labels: ActivityFiltersLabels) => void;
 }
 
 /**
@@ -270,6 +290,7 @@ export const ActivityFilters = ({
   allowedQuestionTypes,
   onClearFilters,
   onApplyFilters,
+  onSelectionLabelsChange,
 }: ActivityFiltersProps) => {
   const useActivityFiltersData = createUseActivityFiltersData(apiClient);
 
@@ -582,6 +603,39 @@ export const ActivityFilters = ({
     bankYears,
     getSelectedKnowledgeIds,
     getSelectedBankIds,
+  ]);
+
+  const onSelectionLabelsChangeRef = useRef(onSelectionLabelsChange);
+  useEffect(() => {
+    onSelectionLabelsChangeRef.current = onSelectionLabelsChange;
+  }, [onSelectionLabelsChange]);
+  const prevLabelsKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!onSelectionLabelsChangeRef.current) return;
+    const subjectIds = new Set(selectedSubjectIds);
+    const labels: ActivityFiltersLabels = {
+      types: selectedQuestionTypes,
+      banks: selectedNamesOf(bankCategories, 'banca'),
+      years: selectedNamesOf(bankCategories, 'ano'),
+      subjects: knowledgeAreas
+        .filter((area) => subjectIds.has(area.id))
+        .map((area) => area.name),
+      topics: selectedNamesOf(knowledgeCategories, 'tema'),
+      subtopics: selectedNamesOf(knowledgeCategories, 'subtema'),
+      contents: selectedNamesOf(knowledgeCategories, 'assunto'),
+    };
+    // The names load after the ids: only a real change is news
+    const key = JSON.stringify(labels);
+    if (key === prevLabelsKeyRef.current) return;
+    prevLabelsKeyRef.current = key;
+    onSelectionLabelsChangeRef.current(labels);
+  }, [
+    selectedQuestionTypes,
+    selectedSubjectIds,
+    knowledgeAreas,
+    knowledgeCategories,
+    bankCategories,
   ]);
 
   // A largura do variant `default` é ditada pela coluna que o contém — ela é

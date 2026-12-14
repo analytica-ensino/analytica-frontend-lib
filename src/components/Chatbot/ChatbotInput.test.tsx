@@ -127,4 +127,77 @@ describe('ChatbotInput', () => {
       screen.getByPlaceholderText('placeholder custom')
     ).toBeInTheDocument();
   });
+
+  describe('filled by the host (AE-3409)', () => {
+    it('shows the text it is given and reports every change, sending included', async () => {
+      const onValueChange = jest.fn();
+      const onSend = jest.fn();
+      const { rerender } = render(
+        <ChatbotInput
+          onSend={onSend}
+          value="Crie uma atividade"
+          onValueChange={onValueChange}
+        />
+      );
+      const field = screen.getByLabelText('Mensagem para o assistente');
+      expect(field).toHaveValue('Crie uma atividade');
+
+      await userEvent.type(field, '!');
+      expect(onValueChange).toHaveBeenLastCalledWith('Crie uma atividade!');
+
+      rerender(
+        <ChatbotInput
+          onSend={onSend}
+          value="Crie uma prova"
+          onValueChange={onValueChange}
+        />
+      );
+      expect(field).toHaveValue('Crie uma prova');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Enviar mensagem' })
+      );
+      expect(onSend).toHaveBeenCalledWith('Crie uma prova');
+      expect(onValueChange).toHaveBeenLastCalledWith('');
+    });
+
+    it('shows the idle action instead of sending while the field is empty', async () => {
+      render(
+        <ChatbotInput
+          onSend={() => undefined}
+          idleAction={<button type="button">Falar</button>}
+        />
+      );
+      expect(screen.getByRole('button', { name: 'Falar' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: /enviar mensagem/i })
+      ).not.toBeInTheDocument();
+
+      await userEvent.type(
+        screen.getByLabelText('Mensagem para o assistente'),
+        'Oi'
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Falar' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Enviar mensagem' })
+      ).toBeInTheDocument();
+    });
+
+    it('keeps the disabled send button while blocked, even when empty', () => {
+      render(
+        <ChatbotInput
+          onSend={() => undefined}
+          disabled
+          idleAction={<button type="button">Falar</button>}
+        />
+      );
+      expect(
+        screen.queryByRole('button', { name: 'Falar' })
+      ).not.toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
+      ).toBeInTheDocument();
+    });
+  });
 });

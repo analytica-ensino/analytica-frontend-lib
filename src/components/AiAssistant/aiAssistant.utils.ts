@@ -1,7 +1,10 @@
 import {
   AI_ASSISTANT_MESSAGE_STATUS,
   AI_ASSISTANT_ROLE,
+  type AiAssistantActivityFilters,
   type AiAssistantMessage,
+  type AiAssistantThemeFilters,
+  type AiAssistantThemeOption,
   type AiAssistantSource,
   type AiAssistantUsage,
 } from '../../types/aiAssistant';
@@ -28,6 +31,13 @@ export const AI_ASSISTANT_LOADING_MESSAGES = [
   'Consultando os relatórios...',
   'Analisando os dados...',
   'Organizando a resposta...',
+] as const;
+
+/** The same while "Criar atividade" builds the activity (Figma, AE-3409) */
+export const AI_ASSISTANT_ACTIVITY_LOADING_MESSAGES = [
+  'Procurando questões...',
+  'Montando a atividade...',
+  'Verificando informações...',
 ] as const;
 
 const MONTHS = [
@@ -223,3 +233,157 @@ export const isAiAssistantAnswerFailed = (
   message.role === AI_ASSISTANT_ROLE.ASSISTANT &&
   (message.failed === true ||
     message.status === AI_ASSISTANT_MESSAGE_STATUS.ERROR);
+
+/**
+ * The insight card's sentence (AE-3408): "A turma A do 3º ano está com mais
+ * dificuldade em Frações."
+ * @param {string} className - The class ("A")
+ * @param {string} schoolYearName - Its school year ("3º ano")
+ * @param {string} topicName - The topic, subtopic or content
+ * @returns {string} The sentence
+ */
+export const formatWeakTopicInsight = (
+  className: string,
+  schoolYearName: string,
+  topicName: string
+): string =>
+  `A turma ${className} do ${schoolYearName} está com mais dificuldade em ${topicName}.`;
+
+/**
+ * What the person answered to each answer: the question that came right
+ * after it. A quick reply of an answer already answered is spent, and the
+ * one picked shows selected (AE-3410).
+ * @param {AiAssistantMessage[]} messages - The conversation, in order
+ * @returns {Map<string, string>} The reply's text by the answer's id
+ */
+export const getAiAssistantReplies = (
+  messages: AiAssistantMessage[]
+): Map<string, string> => {
+  const replies = new Map<string, string>();
+  messages.forEach((message, index) => {
+    const next = messages[index + 1];
+    if (
+      message.role === AI_ASSISTANT_ROLE.ASSISTANT &&
+      next?.role === AI_ASSISTANT_ROLE.USER
+    ) {
+      replies.set(message.id, next.content);
+    }
+  });
+  return replies;
+};
+
+/**
+ * A list as a sentence says it: "Frações", "Frações e Porcentagem",
+ * "Frações, Porcentagem e Razão".
+ * @param {string[]} items - The items, in order
+ * @returns {string} The list
+ */
+export const formatAiAssistantList = (items: string[]): string => {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} e ${items[items.length - 1]}`;
+};
+
+/**
+ * The filters of the subject and topic levels (POST /questions/list): a
+ * topic picked replaces them all, since each one only narrows the one above
+ */
+const AI_ASSISTANT_KNOWLEDGE_FILTERS = [
+  'areaKnowledgeId',
+  'subjectId',
+  'topicId',
+  'subtopicId',
+  'contentId',
+] as const satisfies readonly (keyof AiAssistantActivityFilters)[];
+
+/** The chain of a suggested topic, from its subject down to its own level */
+const AI_ASSISTANT_THEME_CHAIN = [
+  'subjectId',
+  'topicId',
+  'subtopicId',
+  'contentId',
+] as const satisfies readonly (keyof AiAssistantThemeFilters)[];
+
+/**
+ * How deep a topic's chain goes: 0 for a subject, 3 for a content
+ * @param {AiAssistantThemeFilters} filters - The topic's filters
+ * @returns {number} The index of its deepest level with ids
+ */
+const themeDepth = (filters: AiAssistantThemeFilters): number =>
+  AI_ASSISTANT_THEME_CHAIN.reduce(
+    (depth, key, index) => ((filters[key]?.length ?? 0) > 0 ? index : depth),
+    -1
+  );
+
+/**
+ * Whether a topic picked already holds another one: "Números" holds "Soma de
+ * frações", a content inside it, and a subtopic holds its contents
+ * @param {AiAssistantThemeFilters} parent - The broader topic
+ * @param {AiAssistantThemeFilters} child - The narrower one
+ * @returns {boolean} True when the child is inside the parent's branch
+ */
+const themeCovers = (
+  parent: AiAssistantThemeFilters,
+  child: AiAssistantThemeFilters
+): boolean => {
+  const depth = themeDepth(parent);
+  if (depth < 0 || depth >= themeDepth(child)) return false;
+  return AI_ASSISTANT_THEME_CHAIN.slice(0, depth + 1).every((key) =>
+    (parent[key] ?? []).every((id) => child[key]?.includes(id))
+  );
+};
+
+/**
+ * The filters a request of the topics picked searches with (AE-3410): each
+ * level gathers the ids of every topic, each once. A topic inside another
+ * one picked is left out first: its subtopic or content would narrow the
+ * whole topic down to its own branch (the sibling subtopics would be lost).
+ * Narrowings of other branches stay. A topic without filters (an older
+ * backend) adds nothing.
+ * @param {AiAssistantThemeOption[]} themes - The topics picked
+ * @returns {AiAssistantActivityFilters | null} The filters, or null when no topic has any
+ */
+export const combineAiAssistantThemeFilters = (
+  themes: AiAssistantThemeOption[]
+): AiAssistantActivityFilters | null => {
+  const chains = themes.flatMap(({ filters }) => (filters ? [filters] : []));
+  const broadest = chains.filter(
+    (child) => !chains.some((parent) => themeCovers(parent, child))
+  );
+  const combined: AiAssistantActivityFilters = {};
+  broadest.forEach((levels) => {
+    AI_ASSISTANT_THEME_CHAIN.forEach((key) => {
+      const ids = levels[key];
+      if (!ids?.length) return;
+      combined[key] = [...new Set([...(combined[key] ?? []), ...ids])];
+    });
+  });
+  return Object.keys(combined).length > 0 ? combined : null;
+};
+
+/**
+ * The screen's filters with the subject and topic levels of a request in
+ * their place (AE-3410): type, bank and year stay as the person left them
+ * @param {AiAssistantActivityFilters} screen - The filters on screen
+ * @param {AiAssistantActivityFilters} knowledge - The levels of the request
+ * @returns {AiAssistantActivityFilters} The filters to send
+ */
+export const withAiAssistantKnowledgeFilters = (
+  screen: AiAssistantActivityFilters,
+  knowledge: AiAssistantActivityFilters
+): AiAssistantActivityFilters => {
+  const kept = Object.fromEntries(
+    Object.entries(screen).filter(
+      ([key]) =>
+        !(AI_ASSISTANT_KNOWLEDGE_FILTERS as readonly string[]).includes(key)
+    )
+  );
+  const levels = Object.fromEntries(
+    Object.entries(knowledge).filter(
+      ([key, ids]) =>
+        (AI_ASSISTANT_KNOWLEDGE_FILTERS as readonly string[]).includes(key) &&
+        Array.isArray(ids) &&
+        ids.length > 0
+    )
+  );
+  return { ...kept, ...levels };
+};

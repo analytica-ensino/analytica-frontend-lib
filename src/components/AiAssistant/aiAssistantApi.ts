@@ -3,17 +3,25 @@ import type { ActionPlan } from '../../types/actionPlans';
 import {
   AI_ASSISTANT_MESSAGE_STATUS,
   AI_ASSISTANT_ROLE,
+  type AiAssistantActivityState,
+  type AiAssistantContextType,
   type AiAssistantConversation,
   type AiAssistantExchange,
   type AiAssistantFeedback,
   type AiAssistantMessage,
   type AiAssistantSendError,
   type AiAssistantUsage,
+  type AiAssistantWeakTopicInsight,
 } from '../../types/aiAssistant';
+import { formatWeakTopicInsight } from './aiAssistant.utils';
 
 /** What the panel shows when the backend gives no reason */
 export const AI_ASSISTANT_FAILED_MESSAGE =
   'Houve uma instabilidade ao consultar os relatórios. Nenhuma pergunta foi descontada.';
+
+/** The same in "Criar atividade", where the question bank is what failed */
+export const AI_ASSISTANT_ACTIVITY_FAILED_MESSAGE =
+  'Houve uma instabilidade ao consultar o banco de questões. Nenhuma pergunta foi descontada.';
 
 interface Envelope<T> {
   message?: string;
@@ -50,15 +58,24 @@ export const toAiAssistantMessage = (
   actionPlanDraft: message.actionPlanDraft ?? null,
   insufficientData: message.insufficientData ?? false,
   actionPlanId: message.actionPlanId ?? null,
+  // Only the answers of "Criar atividade" carry them (AE-3407, AE-3408)
+  ...(message.activityProposal && {
+    activityProposal: message.activityProposal,
+  }),
+  ...(message.themeSuggestions && {
+    themeSuggestions: message.themeSuggestions,
+  }),
 });
 
 /**
  * Why a question was refused, from what the request threw
  * @param {unknown} error - The Axios-like error
+ * @param {string} fallbackMessage - Shown when the backend gives no reason
  * @returns {AiAssistantSendError} What the panel shows
  */
 export const toAiAssistantSendError = (
-  error: unknown
+  error: unknown,
+  fallbackMessage: string = AI_ASSISTANT_FAILED_MESSAGE
 ): AiAssistantSendError => {
   const response = (
     error as {
@@ -86,7 +103,7 @@ export const toAiAssistantSendError = (
   if (response?.status === 502) {
     return {
       kind: 'failed',
-      message: data?.message ?? AI_ASSISTANT_FAILED_MESSAGE,
+      message: data?.message ?? fallbackMessage,
       ...(data?.conversationId && { conversationId: data.conversationId }),
     };
   }
@@ -97,21 +114,31 @@ export const toAiAssistantSendError = (
   const explained = status >= 400 && status < 500 ? data?.message : undefined;
   return {
     kind: 'unexpected',
-    message: explained || AI_ASSISTANT_FAILED_MESSAGE,
+    message: explained || fallbackMessage,
   };
 };
+
+/** Where a question is asked, when it is not the reports */
+export interface AiAssistantQuestionScope {
+  context: AiAssistantContextType;
+  /** The activity on screen, in "Criar atividade" */
+  activityState?: AiAssistantActivityState;
+}
 
 /**
  * Ask the assistant; without `conversationId` a new conversation starts.
  * @param {BaseApiClient} api - The host's API client
  * @param {string} question - The question (1 to 2000 characters)
  * @param {string | null} conversationId - The conversation it continues
+ * @param {AiAssistantQuestionScope} scope - The context and the activity on
+ * screen; left out, the reports (as the apps asked before AE-3406)
  * @returns {Promise<AiAssistantExchange>} The question, the answer and the usage
  */
 export const sendAiAssistantQuestion = async (
   api: BaseApiClient,
   question: string,
-  conversationId: string | null
+  conversationId: string | null,
+  scope?: AiAssistantQuestionScope
 ): Promise<AiAssistantExchange> => {
   const response = await api.post<
     Envelope<{
@@ -123,6 +150,8 @@ export const sendAiAssistantQuestion = async (
   >('/ai-assistant/messages', {
     question,
     ...(conversationId && { conversationId }),
+    ...(scope && { context: scope.context }),
+    ...(scope?.activityState && { activityState: scope.activityState }),
   });
   const { data } = response.data;
   return {
@@ -137,11 +166,14 @@ export const sendAiAssistantQuestion = async (
  * The person's conversations, most recent first.
  * @param {BaseApiClient} api - The host's API client
  * @param {string} search - Text searched in the titles
+ * @param {AiAssistantContextType} context - Only the conversations of this
+ * context; left out, the reports' (the backend's default)
  * @returns {Promise<AiAssistantConversation[]>} The first page
  */
 export const listAiAssistantConversations = async (
   api: BaseApiClient,
-  search: string
+  search: string,
+  context?: AiAssistantContextType
 ): Promise<AiAssistantConversation[]> => {
   const response = await api.get<
     Envelope<{ conversations: AiAssistantConversation[] }>
@@ -150,6 +182,7 @@ export const listAiAssistantConversations = async (
       page: 1,
       limit: 50,
       ...(search.trim() && { search: search.trim() }),
+      ...(context && { context }),
     },
   });
   return response.data.data.conversations;
@@ -245,4 +278,44 @@ export const getAiAssistantActionPlan = async (
     `/action-plans/${planId}`
   );
   return response.data.data;
+};
+
+/** A topic of GET /performance/weak-topics, as the insight card reads it */
+interface ApiWeakTopic {
+  name: string;
+  class: { name: string };
+  schoolYear: { name: string };
+}
+
+/**
+ * The topic the students in the caller's scope get most wrong, for the
+ * insight card of "Criar atividade" (AE-3408). Costs no question of the
+ * month: no model is called.
+ * @param {BaseApiClient} api - The host's API client
+ * @param {string[]} subjectIds - The subjects the activity is about, if any
+ * @returns {Promise<AiAssistantWeakTopicInsight | null>} The card, or null
+ * when there is no relevant data
+ */
+export const getAiAssistantWeakTopicInsight = async (
+  api: BaseApiClient,
+  subjectIds: string[] = []
+): Promise<AiAssistantWeakTopicInsight | null> => {
+  const response = await api.get<Envelope<{ topics: ApiWeakTopic[] }>>(
+    '/performance/weak-topics',
+    {
+      params: {
+        ...(subjectIds.length > 0 && { subjectIds: subjectIds.join(',') }),
+      },
+    }
+  );
+  const [topic] = response.data.data?.topics ?? [];
+  if (!topic) return null;
+  return {
+    text: formatWeakTopicInsight(
+      topic.class.name,
+      topic.schoolYear.name,
+      topic.name
+    ),
+    topicName: topic.name,
+  };
 };
