@@ -550,9 +550,12 @@ const SpeedMenu = ({
           aria-checked={playbackRate === speed}
           // Roving tabindex: arrows move between speeds, Tab leaves the menu
           tabIndex={-1}
-          onClick={() => {
+          onClick={(event) => {
             onSpeedChange(speed);
-            buttonRef.current?.focus();
+            // Only a keyboard choice (detail 0) hands the focus back: after a
+            // mouse choice the focused button would keep its tooltip open and
+            // the controls showing once the pointer leaves (AE-3416)
+            if (event.detail === 0) buttonRef.current?.focus();
           }}
           className={`block w-full text-left px-3 py-1 text-sm rounded hover:bg-border-50 transition-colors ${
             playbackRate === speed
@@ -1752,6 +1755,20 @@ const VideoPlayer = ({
    */
   const [controlsHaveFocus, setControlsHaveFocus] = useState(false);
   const controlsVisible = showControls || controlsHaveFocus;
+  const bottomControlsRef = useRef<HTMLDivElement>(null);
+
+  /**
+   * The speed and quality options live in a portal, and React brings their
+   * focus up to the bar. A mouse choice closes the menu with the option still
+   * focused, and removing a focused element fires no blur: without this the
+   * bar would stay lit for good once the pointer leaves (AE-3416).
+   */
+  useEffect(() => {
+    if (showSpeedMenu || showQualityMenu) return;
+    if (!bottomControlsRef.current?.contains(document.activeElement)) {
+      setControlsHaveFocus(false);
+    }
+  }, [showSpeedMenu, showQualityMenu]);
 
   /** Handlers de foco da barra; `onBlur` só apaga ao sair do subtree. */
   const controlsFocusProps = {
@@ -1830,7 +1847,8 @@ const VideoPlayer = ({
       const pageKeys: Record<string, () => void | Promise<void>> = {
         m: toggleMute,
         f: toggleFullscreen,
-        ...(onToggleCinemaMode && { t: onToggleCinemaMode }),
+        // Cinema mode is a layout of the page, which fullscreen hides (AE-3417)
+        ...(onToggleCinemaMode && !isFullscreen && { t: onToggleCinemaMode }),
         ...(hasValidSubtitles && { c: toggleCaptions }),
         ...(!spaceBelongsToTarget && { ' ': playback }),
       };
@@ -1855,6 +1873,7 @@ const VideoPlayer = ({
     hasValidSubtitles,
     toggleCaptions,
     onToggleCinemaMode,
+    isFullscreen,
     showControlsWithTimer,
     togglePlayPause,
     seekBackward,
@@ -2011,6 +2030,7 @@ const VideoPlayer = ({
             'absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 to-transparent transition-opacity',
             getBottomControlsOpacity()
           )}
+          ref={bottomControlsRef}
           {...controlsFocusProps}
         >
           {/* Progress Bar */}
@@ -2110,7 +2130,9 @@ const VideoPlayer = ({
                 onOpenChange={setShowQualityMenu}
               />
 
-              {onToggleCinemaMode && (
+              {/* Cinema mode is a layout of the page, which fullscreen hides
+                  (AE-3417) */}
+              {onToggleCinemaMode && !isFullscreen && (
                 <PlayerTooltip
                   label={isCinemaMode ? 'Modo padrão' : 'Modo cinema'}
                   shortcut="T"

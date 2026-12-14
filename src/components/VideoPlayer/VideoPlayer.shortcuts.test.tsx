@@ -136,6 +136,35 @@ describe('VideoPlayer: shortcuts and cinema mode', () => {
     ).toHaveAccessibleDescription('Modo cinema T');
   });
 
+  it('hides the cinema mode button and ignores T in fullscreen (AE-3417)', () => {
+    const onToggle = jest.fn();
+    const { container } = render(
+      <VideoPlayer src="a.mp4" onToggleCinemaMode={onToggle} />
+    );
+
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      value: container.querySelector('section'),
+    });
+    fireEvent(document, new Event('fullscreenchange'));
+
+    expect(screen.queryByRole('button', { name: 'Modo cinema' })).toBeNull();
+    key(document.body, { key: 'T' });
+    expect(onToggle).not.toHaveBeenCalled();
+
+    Object.defineProperty(document, 'fullscreenElement', {
+      configurable: true,
+      value: null,
+    });
+    fireEvent(document, new Event('fullscreenchange'));
+
+    expect(
+      screen.getByRole('button', { name: 'Modo cinema' })
+    ).toBeInTheDocument();
+    key(document.body, { key: 'T' });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
   it('indicates when cinema mode is active', () => {
     render(
       <VideoPlayer src="a.mp4" isCinemaMode onToggleCinemaMode={jest.fn()} />
