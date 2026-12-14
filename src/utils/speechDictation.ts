@@ -14,6 +14,12 @@ export const DICTATION_LANG = 'pt-BR';
  */
 export const DICTATION_UNAVAILABLE_WINDOW_MS = 3000;
 
+/**
+ * How long a stop waits for the browser's last result and the end of the
+ * session, in case it never sends them
+ */
+export const DICTATION_STOP_TIMEOUT_MS = 3000;
+
 /** How long a browser found unable to transcribe keeps the microphone hidden */
 export const DICTATION_UNAVAILABLE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 

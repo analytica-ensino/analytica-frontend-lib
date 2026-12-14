@@ -19,6 +19,11 @@ export interface DictationRecordingBarProps {
   onCancel: () => void;
   /** Stops and puts the transcript in the field */
   onStop: () => void;
+  /**
+   * Stopped, waiting for the browser's last words: stop is busy, cancel
+   * still throws it all away
+   */
+  stopping?: boolean;
   className?: string;
 }
 
@@ -31,6 +36,7 @@ export const DictationRecordingBar = ({
   stream,
   onCancel,
   onStop,
+  stopping = false,
   className,
 }: Readonly<DictationRecordingBarProps>) => {
   const wavesRef = useRef<(HTMLSpanElement | null)[]>([]);
@@ -66,7 +72,7 @@ export const DictationRecordingBar = ({
         <CaretLeftIcon size={16} aria-hidden />
       </Button>
       <Text as="span" className="sr-only">
-        Gravando áudio
+        {stopping ? 'Transcrevendo o áudio' : 'Gravando áudio'}
       </Text>
       <span
         aria-hidden
@@ -90,6 +96,8 @@ export const DictationRecordingBar = ({
         variant="outline"
         action="primary"
         aria-label="Parar gravação"
+        aria-busy={stopping}
+        disabled={stopping}
         onClick={onStop}
         className={BAR_BUTTON_CLASSES}
       >

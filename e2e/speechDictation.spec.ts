@@ -22,6 +22,9 @@ test.use({
 
 type FakeSpeech = EventTarget & {
   aborted: boolean;
+  stopped: boolean;
+  /** Words delivered only after stop(), as Chrome may */
+  lastWords: string;
   say: (transcript: string) => void;
   fail: (error: string) => void;
 };
@@ -40,13 +43,20 @@ const installFakeSpeech = () => {
     continuous = false;
     interimResults = false;
     aborted = false;
+    stopped = false;
+    lastWords = '';
 
     start() {
       window.__speech = this as unknown as FakeSpeech;
     }
 
+    // Like the browser: the last result and `end` come a moment after
     stop() {
-      this.dispatchEvent(new Event('end'));
+      this.stopped = true;
+      setTimeout(() => {
+        if (this.lastWords) this.say(this.lastWords);
+        this.dispatchEvent(new Event('end'));
+      }, 200);
     }
 
     abort() {
@@ -151,6 +161,27 @@ test.describe('dictation in the AI assistant', () => {
     );
   });
 
+  test('keeps the last words the browser delivers after stop', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await record(page);
+    // Nothing arrived while speaking: it all comes after stop()
+    await page.evaluate(() => {
+      if (window.__speech) window.__speech.lastWords = 'Crie uma atividade';
+    });
+    await page.getByRole('button', { name: 'Parar gravação' }).click();
+
+    await expect(field(page)).toHaveValue('Crie uma atividade');
+    expect(
+      await page.evaluate(() => [
+        window.__speech?.stopped,
+        window.__speech?.aborted,
+      ])
+    ).toEqual([true, false]);
+    await expect(page.getByText('Olá, Ana! Como posso ajudar?')).toBeVisible();
+  });
+
   test('sends what was heard when send is tapped while recording', async ({
     page,
   }) => {
@@ -163,7 +194,12 @@ test.describe('dictation in the AI assistant', () => {
     });
     await expect(send).toHaveAttribute('data-disabled', 'false');
 
-    await say(page, 'Quais turmas foram pior no simulado?');
+    await say(page, 'Quais turmas foram pior');
+    await page.evaluate(() => {
+      if (window.__speech) {
+        window.__speech.lastWords = 'Quais turmas foram pior no simulado?';
+      }
+    });
     await send.click();
 
     await expect(
@@ -247,6 +283,50 @@ test.describe('dictation in the AI assistant', () => {
     await expect(
       page.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
     ).toBeVisible();
+  });
+});
+
+test.describe('dictation in "Criar atividade"', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(installFakeSpeech);
+  });
+
+  test('dictates the request into the prompt without sending it', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(
+      '?story=activity-create-assistant--assistente&mode=preview'
+    );
+    await page.getByRole('button', { name: 'Criar com IA' }).click();
+    await expect(page.getByLabel('Assistente de IA')).toBeVisible();
+
+    await record(page);
+    // A suggestion chip writes the prompt while recording
+    await page.getByRole('button', { name: '10 questões' }).click();
+    await page.evaluate(() => {
+      if (window.__speech) window.__speech.lastWords = 'sobre ecologia';
+    });
+    await page.getByRole('button', { name: 'Parar gravação' }).click();
+
+    await expect(field(page)).toHaveValue(/10 questões.*sobre ecologia$/);
+    await expect(field(page)).toBeEditable();
+    expect(await microphoneReleased(page)).toBe(true);
+    const sent = await page.evaluate(
+      () =>
+        (
+          window as unknown as {
+            __activityAssistantLog: { messages: unknown[] };
+          }
+        ).__activityAssistantLog.messages.length
+    );
+    expect(sent).toBe(0);
+
+    // Closing the panel mid-recording lets the microphone go
+    await field(page).fill('');
+    await record(page);
+    await page.getByRole('button', { name: 'Fechar assistente' }).click();
+    await expect.poll(() => microphoneReleased(page)).toBe(true);
   });
 });
 

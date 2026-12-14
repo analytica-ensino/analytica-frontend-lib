@@ -3,6 +3,7 @@ import { DictationStatus } from '../types/speechDictation';
 import type { SpeechRecognitionInstance } from '../types/speechRecognition';
 import {
   DICTATION_LANG,
+  DICTATION_STOP_TIMEOUT_MS,
   DICTATION_UNAVAILABLE_WINDOW_MS,
   getSpeechRecognition,
   isDictationMarkedUnavailable,
@@ -12,7 +13,7 @@ import {
 } from '../utils/speechDictation';
 
 export interface UseSpeechDictationOptions {
-  /** Gets the transcript when the person stops; never called empty */
+  /** Gets the transcript when the dictation ends; never called empty */
   onTranscript: (transcript: string) => void;
 }
 
@@ -22,10 +23,21 @@ export interface UseSpeechDictationReturn {
   stream: MediaStream | null;
   /** Asks for the microphone and starts listening */
   start: () => Promise<void>;
-  /** Stops and hands the transcript to `onTranscript`; returns it too */
-  stop: () => string;
-  /** Stops and throws the transcript away */
+  /**
+   * Stops listening and waits for the browser's last words: the transcript
+   * goes to `onTranscript` and the promise resolves with it (empty when
+   * nothing was heard or the dictation was cancelled meanwhile)
+   */
+  stop: () => Promise<string>;
+  /** Stops at once and throws the transcript away */
   cancel: () => void;
+}
+
+/** A stop waiting for the end of the recognition */
+interface PendingStop {
+  promise: Promise<string>;
+  resolve: (transcript: string) => void;
+  timer: ReturnType<typeof setTimeout>;
 }
 
 /**
@@ -33,9 +45,11 @@ export interface UseSpeechDictationReturn {
  * in pt-BR): no audio goes to our servers and no AI is charged (AE-3411).
  *
  * `start` asks for the microphone (`getUserMedia`, which also feeds the
- * waves) and listens until `stop` or `cancel`. The microphone is released
- * (tracks stopped, recognition aborted) on stop, cancel, unmount and when the
- * page is left; the waves' `AudioContext` and frame loop end with the stream.
+ * waves) and listens until `stop` or `cancel`. `stop` ends the recognition
+ * with `stop()`, so the browser still delivers what it was transcribing, and
+ * hands the transcript over when the session ends; `cancel`, an unmount or
+ * leaving the page `abort()` it. Our microphone tracks stop on all of them;
+ * the waves' `AudioContext` and frame loop end with the stream.
  *
  * @param options - Where the transcript goes
  * @returns The status, the stream and the controls
@@ -53,6 +67,7 @@ export function useSpeechDictation({
   const [stream, setStream] = useState<MediaStream | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const recognitionRef = useRef<SpeechRecognitionInstance | null>(null);
+  const pendingStopRef = useRef<PendingStop | null>(null);
   // Bumped on every start and release: a permission answered after a cancel
   // or an unmount belongs to a session that is already over
   const sessionRef = useRef(0);
@@ -62,28 +77,70 @@ export function useSpeechDictation({
   const onTranscriptRef = useRef(onTranscript);
   onTranscriptRef.current = onTranscript;
 
+  const releaseMicrophone = useCallback(() => {
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    setStream(null);
+  }, []);
+
+  /** Lets go of everything; a stop still waiting gets nothing */
   const release = useCallback(() => {
     sessionRef.current += 1;
     const recognition = recognitionRef.current;
     recognitionRef.current = null;
     recognition?.abort();
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    setStream(null);
-  }, []);
+    releaseMicrophone();
+    const pending = pendingStopRef.current;
+    pendingStopRef.current = null;
+    if (pending) {
+      clearTimeout(pending.timer);
+      pending.resolve('');
+    }
+  }, [releaseMicrophone]);
 
   const cancel = useCallback(() => {
     release();
     setStatus(DictationStatus.IDLE);
   }, [release]);
 
-  const stop = useCallback(() => {
+  /** Hands what was heard over and ends the dictation */
+  const finish = useCallback(() => {
     const { ended, current } = heardRef.current;
     const transcript = [ended, current].filter(Boolean).join(' ').trim();
-    cancel();
+    const pending = pendingStopRef.current;
+    pendingStopRef.current = null;
+    if (pending) clearTimeout(pending.timer);
+    release();
+    setStatus(DictationStatus.IDLE);
     if (transcript) onTranscriptRef.current(transcript);
-    return transcript;
-  }, [cancel]);
+    pending?.resolve(transcript);
+  }, [release]);
+
+  const stop = useCallback((): Promise<string> => {
+    const recognition = recognitionRef.current;
+    if (!recognition) return Promise.resolve('');
+    if (pendingStopRef.current) return pendingStopRef.current.promise;
+
+    let resolve: (transcript: string) => void = () => {};
+    const promise = new Promise<string>((done) => {
+      resolve = done;
+    });
+    pendingStopRef.current = {
+      promise,
+      resolve,
+      timer: setTimeout(finish, DICTATION_STOP_TIMEOUT_MS),
+    };
+    // The waves stop now; the recognition still delivers its last result
+    // and then `end`, which finishes
+    releaseMicrophone();
+    setStatus(DictationStatus.STOPPING);
+    try {
+      recognition.stop();
+    } catch {
+      finish();
+    }
+    return promise;
+  }, [finish, releaseMicrophone]);
 
   const start = useCallback(async () => {
     const Recognition = getSpeechRecognition();
@@ -137,12 +194,18 @@ export function useSpeechDictation({
         markDictationUnavailable();
         setStatus(DictationStatus.UNAVAILABLE);
       } else if (event.error !== 'no-speech') {
-        // Network or device trouble: keep what was heard
+        // Network or device trouble: `end` follows and keeps what was heard
         stop();
       }
     });
     recognition.addEventListener('end', () => {
       if (!isCurrent()) return;
+      if (pendingStopRef.current) {
+        // Already over: nothing left to abort
+        recognitionRef.current = null;
+        finish();
+        return;
+      }
       // The browser ends a session after a silence; keep listening until
       // the person stops
       const heard = heardRef.current;
@@ -151,7 +214,7 @@ export function useSpeechDictation({
       try {
         recognition.start();
       } catch {
-        stop();
+        finish();
       }
     });
 
@@ -166,7 +229,7 @@ export function useSpeechDictation({
       return;
     }
     setStatus(DictationStatus.RECORDING);
-  }, [cancel, release, stop]);
+  }, [cancel, finish, release, stop]);
 
   useEffect(() => {
     window.addEventListener('pagehide', cancel);

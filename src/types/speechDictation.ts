@@ -6,6 +6,11 @@ export enum DictationStatus {
   REQUESTING = 'requesting',
   /** Listening: the recording bar is up */
   RECORDING = 'recording',
+  /**
+   * Stopped: the browser is delivering its last words before the
+   * transcript goes to the field
+   */
+  STOPPING = 'stopping',
   /** The microphone was blocked; the field explains how to allow it */
   DENIED = 'denied',
   /** The browser has no speech recognition (Firefox): no microphone */

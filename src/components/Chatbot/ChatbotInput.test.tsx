@@ -1,6 +1,8 @@
-import { act, render, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import userEvent from '@testing-library/user-event';
+import Button from '../Button/Button';
 import ChatbotInput from './ChatbotInput';
 
 describe('ChatbotInput', () => {
@@ -205,11 +207,21 @@ describe('ChatbotInput', () => {
 describe('ChatbotInput with dictation (AE-3411)', () => {
   class FakeRecognition extends EventTarget {
     static last: FakeRecognition;
+    /** Words the browser delivers only after stop(), as Chrome may */
+    static lastWords = '';
+    /** A browser that never ends the session after stop() */
+    static holdEnd = false;
     lang = '';
     continuous = false;
     interimResults = false;
     start = jest.fn();
-    stop = jest.fn();
+    stop = jest.fn(() => {
+      if (FakeRecognition.holdEnd) return;
+      setTimeout(() => {
+        if (FakeRecognition.lastWords) say(FakeRecognition.lastWords);
+        this.dispatchEvent(new Event('end'));
+      }, 0);
+    });
     abort = jest.fn();
 
     constructor() {
@@ -223,6 +235,8 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
 
   beforeEach(() => {
     localStorage.clear();
+    FakeRecognition.lastWords = '';
+    FakeRecognition.holdEnd = false;
     speechWindow.webkitSpeechRecognition = FakeRecognition;
     getUserMedia.mockReset().mockResolvedValue({ getTracks: () => [] });
     Object.defineProperty(navigator, 'mediaDevices', {
@@ -235,10 +249,20 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
     delete speechWindow.webkitSpeechRecognition;
   });
 
-  const say = (transcript: string) => {
+  function say(transcript: string) {
     const event = new Event('result');
     Object.defineProperty(event, 'results', { value: [[{ transcript }]] });
     FakeRecognition.last.dispatchEvent(event);
+  }
+
+  const field = () =>
+    screen.getByRole('textbox', { name: /mensagem para o assistente/i });
+
+  const record = async () => {
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ditar mensagem' })
+    );
+    await screen.findByTestId('dictation-recording-bar');
   };
 
   it('puts the transcript in the field without sending it', async () => {
@@ -261,9 +285,10 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
       screen.getByRole('button', { name: 'Parar gravação' })
     );
 
-    expect(
-      screen.getByRole('textbox', { name: /mensagem para o assistente/i })
-    ).toHaveValue('Crie uma atividade');
+    expect(await screen.findByRole('textbox')).toHaveValue(
+      'Crie uma atividade'
+    );
+    expect(FakeRecognition.last.abort).not.toHaveBeenCalled();
     expect(onSend).not.toHaveBeenCalled();
     expect(
       screen.getByRole('button', { name: 'Enviar mensagem' })
@@ -282,13 +307,89 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
     expect(send).toHaveAttribute('data-disabled', 'false');
 
     say('Crie uma atividade');
+    FakeRecognition.lastWords = 'Crie uma atividade sobre ecologia';
     await userEvent.click(send);
 
-    expect(onSend).toHaveBeenCalledWith('Crie uma atividade');
+    // Waits for the last words before sending
+    await waitFor(() =>
+      expect(onSend).toHaveBeenCalledWith('Crie uma atividade sobre ecologia')
+    );
+    expect(FakeRecognition.last.stop).toHaveBeenCalled();
+    expect(await screen.findByRole('textbox')).toHaveValue('');
+  });
+
+  it('keeps the last words the browser delivers after stop', async () => {
+    const onSend = jest.fn();
+    render(<ChatbotInput onSend={onSend} dictation />);
+    await record();
+    // Nothing arrived while speaking
+    FakeRecognition.lastWords = 'Crie uma atividade sobre ecologia';
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Parar gravação' })
+    );
+    expect(await screen.findByRole('textbox')).toHaveValue(
+      'Crie uma atividade sobre ecologia'
+    );
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('shows the stop busy while the last words arrive, and cancel still discards', async () => {
+    FakeRecognition.holdEnd = true;
+    render(<ChatbotInput onSend={() => undefined} dictation />);
+    await record();
+    say('Não serve');
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Parar gravação' })
+    );
+
+    const stop = screen.getByRole('button', { name: 'Parar gravação' });
+    expect(stop).toBeDisabled();
+    expect(stop).toHaveAttribute('aria-busy', 'true');
     expect(
-      screen.getByRole('textbox', { name: /mensagem para o assistente/i })
-    ).toHaveValue('');
+      screen.getByText('Transcrevendo o áudio', { selector: '[aria-live]' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Enviar mensagem, desabilitado' })
+    ).toBeInTheDocument();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Cancelar gravação' })
+    );
+    expect(field()).toHaveValue('');
     expect(FakeRecognition.last.abort).toHaveBeenCalled();
+  });
+
+  it('adds the transcript after what the host wrote meanwhile (controlled)', async () => {
+    const changes: string[] = [];
+    const Host = () => {
+      const [value, setValue] = useState('');
+      return (
+        <>
+          <Button onClick={() => setValue('Crie uma atividade')}>Chip</Button>
+          <ChatbotInput
+            onSend={() => undefined}
+            value={value}
+            onValueChange={(next) => {
+              changes.push(next);
+              setValue(next);
+            }}
+            dictation
+          />
+        </>
+      );
+    };
+    render(<Host />);
+    await record();
+    // A suggestion chip fills the prompt while recording
+    await userEvent.click(screen.getByRole('button', { name: 'Chip' }));
+    FakeRecognition.lastWords = 'sobre ecologia';
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Parar gravação' })
+    );
+    expect(await screen.findByRole('textbox')).toHaveValue(
+      'Crie uma atividade sobre ecologia'
+    );
+    expect(changes).toEqual(['Crie uma atividade sobre ecologia']);
   });
 
   it('only stops when send is tapped before anything was heard', async () => {
@@ -301,10 +402,8 @@ describe('ChatbotInput with dictation (AE-3411)', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Enviar mensagem' })
     );
+    expect(await screen.findByRole('textbox')).toHaveValue('');
     expect(onSend).not.toHaveBeenCalled();
-    expect(
-      screen.queryByTestId('dictation-recording-bar')
-    ).not.toBeInTheDocument();
   });
 
   it('explains a blocked microphone and keeps the field', async () => {

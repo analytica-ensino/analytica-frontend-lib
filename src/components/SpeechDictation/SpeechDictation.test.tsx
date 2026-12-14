@@ -57,6 +57,24 @@ describe('DictationRecordingBar', () => {
     expect(onStop).toHaveBeenCalled();
   });
 
+  it('keeps stop busy while the last words arrive', () => {
+    const onCancel = jest.fn();
+    render(
+      <DictationRecordingBar
+        stream={null}
+        stopping
+        onCancel={onCancel}
+        onStop={jest.fn()}
+      />
+    );
+    const stop = screen.getByRole('button', { name: 'Parar gravação' });
+    expect(stop).toBeDisabled();
+    expect(stop).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('Transcrevendo o áudio')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar gravação' }));
+    expect(onCancel).toHaveBeenCalled();
+  });
+
   it('moves the waves with the volume', () => {
     render(
       <DictationRecordingBar

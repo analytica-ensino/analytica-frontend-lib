@@ -8,10 +8,14 @@ class FakeRecognition extends EventTarget {
   lang = '';
   continuous = false;
   interimResults = false;
+  static failStop = false;
   start = jest.fn(() => {
     if (FakeRecognition.failStart) throw new Error('busy');
   });
-  stop = jest.fn();
+  // Like the browser: nothing at once; the last result and `end` come later
+  stop = jest.fn(() => {
+    if (FakeRecognition.failStop) throw new Error('gone');
+  });
   abort = jest.fn();
 
   constructor() {
@@ -45,6 +49,30 @@ const setup = () => {
   return { ...view, onTranscript };
 };
 
+/**
+ * Stops, then lets the browser deliver its last words and end the session,
+ * as Chrome does after `stop()`
+ */
+const stopAndEnd = async (
+  result: ReturnType<typeof setup>['result'],
+  lastWords?: string
+): Promise<string> => {
+  let pending: Promise<string> = Promise.resolve('');
+  act(() => {
+    pending = result.current.stop();
+  });
+  expect(result.current.status).toBe(DictationStatus.STOPPING);
+  act(() => {
+    if (lastWords) recognition().say(lastWords);
+    recognition().dispatchEvent(new Event('end'));
+  });
+  let transcript = '';
+  await act(async () => {
+    transcript = await pending;
+  });
+  return transcript;
+};
+
 const startRecording = async (
   result: ReturnType<typeof setup>['result']
 ): Promise<void> => {
@@ -58,6 +86,7 @@ beforeEach(() => {
   speechWindow.webkitSpeechRecognition = FakeRecognition;
   FakeRecognition.last = null;
   FakeRecognition.failStart = false;
+  FakeRecognition.failStop = false;
   track.stop.mockClear();
   getUserMedia.mockReset().mockResolvedValue(stream);
   Object.defineProperty(navigator, 'mediaDevices', {
@@ -93,17 +122,110 @@ describe('useSpeechDictation', () => {
     expect(recognition().continuous).toBe(true);
 
     act(() => recognition().say('Crie uma atividade'));
-    let transcript = '';
-    act(() => {
-      transcript = result.current.stop();
-    });
+    const transcript = await stopAndEnd(result);
 
     expect(transcript).toBe('Crie uma atividade');
     expect(onTranscript).toHaveBeenCalledWith('Crie uma atividade');
     expect(result.current.status).toBe(DictationStatus.IDLE);
     expect(result.current.stream).toBeNull();
     expect(track.stop).toHaveBeenCalled();
+    // Ended by stop(), never aborted
+    expect(recognition().stop).toHaveBeenCalled();
+    expect(recognition().abort).not.toHaveBeenCalled();
+  });
+
+  it('waits for the last words the browser delivers after stop', async () => {
+    const { result, onTranscript } = setup();
+    await startRecording(result);
+    // Nothing arrived while speaking: the browser sends it only after stop()
+    let pending: Promise<string> = Promise.resolve('');
+    act(() => {
+      pending = result.current.stop();
+    });
+    expect(recognition().stop).toHaveBeenCalled();
+    expect(recognition().abort).not.toHaveBeenCalled();
+    expect(track.stop).toHaveBeenCalled();
+    expect(result.current.stream).toBeNull();
+    expect(onTranscript).not.toHaveBeenCalled();
+
+    act(() => recognition().say('Crie uma atividade sobre ecologia'));
+    act(() => {
+      recognition().dispatchEvent(new Event('end'));
+    });
+    await expect(pending).resolves.toBe('Crie uma atividade sobre ecologia');
+    expect(onTranscript).toHaveBeenCalledWith(
+      'Crie uma atividade sobre ecologia'
+    );
+    expect(result.current.status).toBe(DictationStatus.IDLE);
+  });
+
+  it('gives up waiting when the browser never ends', async () => {
+    jest.useFakeTimers();
+    const { result, onTranscript } = setup();
+    await startRecording(result);
+    act(() => recognition().say('Crie'));
+    let pending: Promise<string> = Promise.resolve('');
+    act(() => {
+      pending = result.current.stop();
+    });
+    act(() => {
+      jest.advanceTimersByTime(3000);
+    });
+    await expect(pending).resolves.toBe('Crie');
+    expect(onTranscript).toHaveBeenCalledWith('Crie');
     expect(recognition().abort).toHaveBeenCalled();
+    expect(result.current.status).toBe(DictationStatus.IDLE);
+    jest.useRealTimers();
+  });
+
+  it('finishes at once when the browser cannot stop', async () => {
+    const { result, onTranscript } = setup();
+    await startRecording(result);
+    act(() => recognition().say('Crie'));
+    FakeRecognition.failStop = true;
+    let transcript = '';
+    await act(async () => {
+      transcript = await result.current.stop();
+    });
+    expect(transcript).toBe('Crie');
+    expect(onTranscript).toHaveBeenCalledWith('Crie');
+  });
+
+  it('stops once however often it is asked', async () => {
+    const { result } = setup();
+    await startRecording(result);
+    let first: Promise<string> = Promise.resolve('');
+    let second: Promise<string> = Promise.resolve('');
+    act(() => {
+      first = result.current.stop();
+      second = result.current.stop();
+    });
+    expect(second).toBe(first);
+    expect(recognition().stop).toHaveBeenCalledTimes(1);
+    act(() => {
+      recognition().dispatchEvent(new Event('end'));
+    });
+    await expect(first).resolves.toBe('');
+  });
+
+  it('has nothing to stop when not recording', async () => {
+    const { result } = setup();
+    await expect(result.current.stop()).resolves.toBe('');
+  });
+
+  it('throws the last words away on a cancel while stopping', async () => {
+    const { result, onTranscript } = setup();
+    await startRecording(result);
+    act(() => recognition().say('Crie'));
+    let pending: Promise<string> = Promise.resolve('');
+    act(() => {
+      pending = result.current.stop();
+    });
+    act(() => result.current.cancel());
+    await expect(pending).resolves.toBe('');
+    expect(recognition().abort).toHaveBeenCalled();
+    expect(onTranscript).not.toHaveBeenCalled();
+    expect(result.current.status).toBe(DictationStatus.IDLE);
   });
 
   it('keeps listening across the sessions the browser ends', async () => {
@@ -115,7 +237,7 @@ describe('useSpeechDictation', () => {
     });
     expect(recognition().start).toHaveBeenCalledTimes(2);
     act(() => recognition().say('sobre frações'));
-    act(() => result.current.stop());
+    await stopAndEnd(result);
     expect(onTranscript).toHaveBeenCalledWith(
       'Crie uma atividade sobre frações'
     );
@@ -146,7 +268,7 @@ describe('useSpeechDictation', () => {
   it('calls nothing when nothing was heard', async () => {
     const { result, onTranscript } = setup();
     await startRecording(result);
-    act(() => result.current.stop());
+    await expect(stopAndEnd(result)).resolves.toBe('');
     expect(onTranscript).not.toHaveBeenCalled();
   });
 
@@ -179,6 +301,11 @@ describe('useSpeechDictation', () => {
     expect(result.current.status).toBe(DictationStatus.RECORDING);
     act(() => recognition().say('Crie'));
     act(() => recognition().fail('network'));
+    // Ends the recognition, keeping what was heard
+    expect(result.current.status).toBe(DictationStatus.STOPPING);
+    act(() => {
+      recognition().dispatchEvent(new Event('end'));
+    });
     expect(onTranscript).toHaveBeenCalledWith('Crie');
     expect(result.current.status).toBe(DictationStatus.IDLE);
   });
@@ -202,6 +329,9 @@ describe('useSpeechDictation', () => {
     await startRecording(result);
     now.mockReturnValue(10_000);
     act(() => recognition().fail('network'));
+    act(() => {
+      recognition().dispatchEvent(new Event('end'));
+    });
     expect(result.current.status).toBe(DictationStatus.IDLE);
     expect(setup().result.current.status).toBe(DictationStatus.IDLE);
     now.mockRestore();

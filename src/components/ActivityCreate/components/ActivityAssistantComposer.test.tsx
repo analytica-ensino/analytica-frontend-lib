@@ -214,3 +214,74 @@ describe('ActivityAssistantComposer (AE-3409)', () => {
     expect(get).not.toHaveBeenCalled();
   });
 });
+
+describe('ActivityAssistantComposer with dictation (AE-3411)', () => {
+  class FakeRecognition extends EventTarget {
+    static last: FakeRecognition;
+    lang = '';
+    continuous = false;
+    interimResults = false;
+    start = jest.fn();
+    stop = jest.fn(() => {
+      setTimeout(() => {
+        const event = new Event('result');
+        Object.defineProperty(event, 'results', {
+          value: [[{ transcript: 'sobre ecologia' }]],
+        });
+        this.dispatchEvent(event);
+        this.dispatchEvent(new Event('end'));
+      }, 0);
+    });
+    abort = jest.fn();
+
+    constructor() {
+      super();
+      FakeRecognition.last = this;
+    }
+  }
+
+  const speechWindow = window as unknown as Record<string, unknown>;
+
+  beforeEach(() => {
+    localStorage.clear();
+    speechWindow.webkitSpeechRecognition = FakeRecognition;
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: jest.fn(async () => ({ getTracks: () => [] })) },
+    });
+  });
+
+  afterEach(() => {
+    delete speechWindow.webkitSpeechRecognition;
+  });
+
+  it('dictates into the prompt, after a chip picked meanwhile, without sending', async () => {
+    const send = jest.fn();
+    render(
+      <ActivityAssistantComposer
+        apiClient={makeApi(withTopics([]))}
+        state={state({ send })}
+        isExam={false}
+        filterLabels={null}
+        subjectIds={[]}
+        dictation
+      />
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Ditar mensagem' })
+    );
+    await screen.findByTestId('dictation-recording-bar');
+    // A chip writes the prompt while recording
+    await userEvent.click(screen.getByRole('button', { name: '10 questões' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Parar gravação' })
+    );
+
+    await waitFor(() =>
+      expect(field()).toHaveValue(
+        'Crie uma atividade com 10 questões. sobre ecologia'
+      )
+    );
+    expect(send).not.toHaveBeenCalled();
+  });
+});

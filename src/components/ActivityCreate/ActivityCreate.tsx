@@ -1667,6 +1667,7 @@ const CreateActivity = ({
                 isExam={isExam}
                 filterLabels={filterLabels}
                 subjectIds={draftFilters?.subjectIds ?? []}
+                dictation
               />
             )}
           />

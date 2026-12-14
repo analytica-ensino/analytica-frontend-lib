@@ -30,8 +30,13 @@ export interface ActivityAssistantComposerProps {
   readonly filterLabels: ActivityFiltersLabels | null;
   /** The subjects selected, so the insight is about one of them */
   readonly subjectIds: string[];
-  /** The microphone (AE-3411), shown while the prompt is empty */
+  /** A button of the host's, shown while the prompt is empty */
   readonly voiceButton?: ReactNode;
+  /**
+   * Voice dictation in the prompt (AE-3411): the microphone, the recording
+   * bar and the transcript into the prompt, never sent alone
+   */
+  readonly dictation?: boolean;
 }
 
 /**
@@ -47,6 +52,7 @@ export const ActivityAssistantComposer = ({
   filterLabels,
   subjectIds,
   voiceButton,
+  dictation = false,
 }: ActivityAssistantComposerProps) => {
   const { disabled, isNewConversation, send } = state;
   const year = useMemo(() => new Date().getFullYear(), []);
@@ -145,6 +151,7 @@ export const ActivityAssistantComposer = ({
         sendIconWeight="regular"
         sendButtonClassName={AI_ASSISTANT_SEND_BUTTON_CLASSES}
         idleAction={voiceButton}
+        dictation={dictation}
       />
       {isNewConversation && (
         <div
