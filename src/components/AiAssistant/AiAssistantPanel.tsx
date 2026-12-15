@@ -147,8 +147,8 @@ export const AiAssistantPanel = ({
   const { apiClient, usage, limitError, conversationId, showHistory } =
     assistant;
   const conversation = assistant.messages;
-  // The open conversation; a new one has no id yet
-  const conversationKey = conversationId ?? 'new';
+  // Not the conversation's id: two new ones in a row have none
+  const conversationKey = String(assistant.conversationSession);
   const isActivity = assistant.context === AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE;
 
   const outOfQuestions =

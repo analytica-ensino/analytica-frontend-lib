@@ -1275,3 +1275,76 @@ describe('AiAssistantLoading', () => {
     expect(loading).toHaveTextContent('Procurando questões...');
   });
 });
+
+describe('AiAssistantPanel conversation key (AE-3411)', () => {
+  /** The panel with a composer that shows the key it gets */
+  const renderKey = async (api = makeApi()) => {
+    render(
+      <AiAssistantProvider apiClient={api}>
+        <AiAssistantButton />
+        <AiAssistantPanel
+          userName="Ana Souza"
+          isManager
+          renderComposer={({ conversationKey, send }) => (
+            <button
+              data-testid="composer"
+              data-key={conversationKey}
+              onClick={() => send('Como vai?')}
+            >
+              Perguntar
+            </button>
+          )}
+        />
+      </AiAssistantProvider>
+    );
+    await open();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Mostrar histórico' })
+    );
+    return api;
+  };
+  const key = () => screen.getByTestId('composer').dataset.key;
+
+  it('changes from an empty conversation to another, without an id', async () => {
+    await renderKey();
+    const before = key();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Nova conversa' })
+    );
+    expect(key()).not.toBe(before);
+  });
+
+  it('stays the same when the first answer brings the id', async () => {
+    const api = await renderKey();
+    const before = key();
+    await userEvent.click(screen.getByTestId('composer'));
+    await waitFor(() => expect(api.post).toHaveBeenCalled());
+    // The answer is on screen, so its conversation's id has landed
+    expect(
+      await screen.findByTestId('ai-assistant-plan-card')
+    ).toBeInTheDocument();
+    expect(key()).toBe(before);
+  });
+
+  it('changes again when the conversation opened fails to load', async () => {
+    const base = makeApi();
+    let failLoad: (error: Error) => void = () => undefined;
+    const api = makeApi({
+      get: jest.fn((url: string) =>
+        url.startsWith('/ai-assistant/conversations/')
+          ? new Promise((_, reject) => {
+              failLoad = reject;
+            })
+          : base.get(url)
+      ),
+    });
+    await renderKey(api);
+    const empty = key();
+    await userEvent.click(await screen.findByText('Conversa antiga'));
+    const opened = key();
+    expect(opened).not.toBe(empty);
+
+    await act(async () => failLoad(new Error('offline')));
+    expect(key()).not.toBe(opened);
+  });
+});

@@ -120,6 +120,19 @@ const record = async (page: Page) => {
 const say = (page: Page, transcript: string) =>
   page.evaluate((text) => window.__speech?.say(text), transcript);
 
+/** Taps send while the browser still holds the last words, until `finish()` */
+const sendHeld = async (page: Page, lastWords: string) => {
+  await page.evaluate((text) => {
+    if (window.__speech) {
+      window.__speech.holdEnd = true;
+      window.__speech.lastWords = text;
+    }
+  }, lastWords);
+  await page
+    .getByRole('button', { name: 'Enviar mensagem', exact: true })
+    .click();
+};
+
 /** Whether every microphone track was stopped */
 const microphoneReleased = (page: Page) =>
   page.evaluate(
@@ -226,15 +239,7 @@ test.describe('dictation in the AI assistant', () => {
     ).toBeVisible();
 
     await record(page);
-    await page.evaluate(() => {
-      if (window.__speech) {
-        window.__speech.holdEnd = true;
-        window.__speech.lastWords = 'Pergunta da conversa antiga';
-      }
-    });
-    await page
-      .getByRole('button', { name: 'Enviar mensagem', exact: true })
-      .click();
+    await sendHeld(page, 'Pergunta da conversa antiga');
     // The browser is still finishing when the person starts a new one
     await page.getByRole('button', { name: 'Nova conversa' }).click();
     await page.evaluate(() => window.__speech?.finish());
@@ -242,6 +247,25 @@ test.describe('dictation in the AI assistant', () => {
     await expect(page.getByText('Olá, Ana! Como posso ajudar?')).toBeVisible();
     await expect(page.getByText('Pergunta da conversa antiga')).toHaveCount(0);
     await expect(page.getByTestId('dictation-recording-bar')).toHaveCount(0);
+    expect(await page.evaluate(() => window.__speech?.aborted)).toBe(true);
+    expect(await microphoneReleased(page)).toBe(true);
+  });
+
+  test('drops a voice send when the person starts over before the first question', async ({
+    page,
+  }) => {
+    await openPanel(page);
+    await page.getByRole('button', { name: 'Mostrar histórico' }).click();
+    await record(page);
+    await sendHeld(page, 'Pergunta descartada');
+    // Neither conversation has an id yet
+    await page.getByRole('button', { name: 'Nova conversa' }).click();
+    await page.evaluate(() => window.__speech?.finish());
+
+    await expect(page.getByTestId('dictation-recording-bar')).toHaveCount(0);
+    await expect(page.getByText('Olá, Ana! Como posso ajudar?')).toBeVisible();
+    await expect(page.getByText('Pergunta descartada')).toHaveCount(0);
+    await expect(field(page)).toHaveValue('');
     expect(await page.evaluate(() => window.__speech?.aborted)).toBe(true);
     expect(await microphoneReleased(page)).toBe(true);
   });
@@ -365,6 +389,25 @@ test.describe('dictation in "Criar atividade"', () => {
     await page.getByRole('button', { name: 'Fechar assistente' }).click();
     await expect.poll(() => microphoneReleased(page)).toBe(true);
   });
+});
+
+test('drops a voice request in "Criar atividade" when the person starts over', async ({
+  page,
+}) => {
+  await page.addInitScript(installFakeSpeech);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('?story=activity-create-assistant--assistente&mode=preview');
+  await page.getByRole('button', { name: 'Criar com IA' }).click();
+  await page.getByRole('button', { name: 'Mostrar histórico' }).click();
+  await record(page);
+  await sendHeld(page, 'Pedido descartado');
+  await page.getByRole('button', { name: 'Nova conversa' }).click();
+  await page.evaluate(() => window.__speech?.finish());
+
+  await expect(page.getByTestId('dictation-recording-bar')).toHaveCount(0);
+  await expect(page.getByText('Pedido descartado')).toHaveCount(0);
+  expect(await page.evaluate(() => window.__speech?.aborted)).toBe(true);
+  expect(await microphoneReleased(page)).toBe(true);
 });
 
 test('hides the microphone where the browser has no speech recognition', async ({
