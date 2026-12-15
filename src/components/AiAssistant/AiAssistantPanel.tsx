@@ -56,6 +56,12 @@ export interface AiAssistantComposerState {
   disabled: boolean;
   /** No question asked yet in the conversation on screen */
   isNewConversation: boolean;
+  /**
+   * The conversation on screen, for `ChatbotInput`'s `sessionKey`: a voice
+   * send still waiting for its last words is dropped when it changes
+   * (AE-3411)
+   */
+  conversationKey?: string;
   /** Asks a question */
   send: (question: string) => void;
 }
@@ -82,6 +88,11 @@ export interface AiAssistantPanelProps {
    * out, the plan keeps no link
    */
   buildOriginLink?: (conversationId: string) => string;
+  /**
+   * Voice dictation in the prompt (AE-3411); off by default, so the reports'
+   * assistant stays as it is until it opts in
+   */
+  dictation?: boolean;
   className?: string;
 }
 
@@ -102,6 +113,7 @@ export const AiAssistantPanel = ({
   welcomeDescription,
   renderComposer,
   buildOriginLink,
+  dictation = false,
   className,
 }: Readonly<AiAssistantPanelProps>) => {
   const assistant = useAiAssistant();
@@ -135,6 +147,8 @@ export const AiAssistantPanel = ({
   const { apiClient, usage, limitError, conversationId, showHistory } =
     assistant;
   const conversation = assistant.messages;
+  // Not the conversation's id: two new ones in a row have none
+  const conversationKey = String(assistant.conversationSession);
   const isActivity = assistant.context === AI_ASSISTANT_CONTEXT.ACTIVITY_CREATE;
 
   const outOfQuestions =
@@ -377,6 +391,7 @@ export const AiAssistantPanel = ({
                 renderComposer({
                   disabled: blocked || isSending,
                   isNewConversation: conversation.length === 0,
+                  conversationKey,
                   send: (text) => assistant.send(text),
                 })
               ) : (
@@ -388,6 +403,8 @@ export const AiAssistantPanel = ({
                   minHeight={93}
                   sendIconWeight="regular"
                   sendButtonClassName={AI_ASSISTANT_SEND_BUTTON_CLASSES}
+                  dictation={dictation}
+                  sessionKey={conversationKey}
                 />
               )}
             </div>

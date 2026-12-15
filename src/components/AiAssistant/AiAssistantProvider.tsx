@@ -44,6 +44,11 @@ export interface AiAssistantContextValue {
   isOpen: boolean;
   showHistory: boolean;
   conversationId: string | null;
+  /**
+   * Advances whenever another conversation takes the screen, even from an
+   * empty one to another, when neither has an id yet (AE-3411)
+   */
+  conversationSession: number;
   messages: AiAssistantMessage[];
   isSending: boolean;
   isLoadingConversation: boolean;
@@ -131,6 +136,7 @@ export const AiAssistantProvider = ({
   const [isOpen, setIsOpen] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [conversationId, setConversationId] = useState<string | null>(null);
+  const [conversationSession, setConversationSession] = useState(0);
   const [messages, setMessages] = useState<AiAssistantMessage[]>([]);
   const [isSending, setIsSending] = useState(false);
   const [isLoadingConversation, setIsLoadingConversation] = useState(false);
@@ -207,6 +213,7 @@ export const AiAssistantProvider = ({
   const openConversation = useCallback(async (id: string) => {
     viewRef.current += 1;
     const view = viewRef.current;
+    setConversationSession((current) => current + 1);
     setIsOpen(true);
     setConversationId(id);
     setMessages([]);
@@ -215,7 +222,11 @@ export const AiAssistantProvider = ({
       const loaded = await getAiAssistantConversation(apiRef.current, id);
       if (view === viewRef.current) setMessages(loaded);
     } catch {
-      if (view === viewRef.current) setConversationId(null);
+      if (view === viewRef.current) {
+        // It falls back to an empty conversation: another one on screen
+        setConversationSession((current) => current + 1);
+        setConversationId(null);
+      }
     } finally {
       // Another conversation opened meanwhile: its own load ends the spinner
       if (view === viewRef.current) setIsLoadingConversation(false);
@@ -228,6 +239,7 @@ export const AiAssistantProvider = ({
 
   const startNewConversation = useCallback(() => {
     viewRef.current += 1;
+    setConversationSession((current) => current + 1);
     setConversationId(null);
     setMessages([]);
     // A load still on its way no longer ends the spinner: this does
@@ -442,6 +454,7 @@ export const AiAssistantProvider = ({
       isOpen,
       showHistory,
       conversationId,
+      conversationSession,
       messages,
       isSending,
       isLoadingConversation,
@@ -469,6 +482,7 @@ export const AiAssistantProvider = ({
       isOpen,
       showHistory,
       conversationId,
+      conversationSession,
       messages,
       isSending,
       isLoadingConversation,
