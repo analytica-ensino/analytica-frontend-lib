@@ -199,35 +199,39 @@ export function SimulatedStudentRanking({
   scoreType = ScoreType.PERCENTAGE,
 }: SimulatedStudentRankingProps) {
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-      <SimulatedRankingCard
-        title={highlightTitle}
-        variant="highlight"
-        students={highlightStudents}
-        icon={
-          <MedalIcon
-            size={20}
-            weight="fill"
-            className="text-warning-500"
-            aria-hidden="true"
-          />
-        }
-        scoreType={scoreType}
-      />
-      <SimulatedRankingCard
-        title={attentionTitle}
-        variant="attention"
-        students={attentionStudents}
-        icon={
-          <WarningIcon
-            size={20}
-            weight="fill"
-            className="text-error-500"
-            aria-hidden="true"
-          />
-        }
-        scoreType={scoreType}
-      />
+    // By the room the block has, not by the window: the AI assistant docked
+    // beside the page narrows it, and the cards then stack (AE-3418).
+    <div className="@container w-full">
+      <div className="grid grid-cols-1 @5xl:grid-cols-2 print:grid-cols-2 gap-4">
+        <SimulatedRankingCard
+          title={highlightTitle}
+          variant="highlight"
+          students={highlightStudents}
+          icon={
+            <MedalIcon
+              size={20}
+              weight="fill"
+              className="text-warning-500"
+              aria-hidden="true"
+            />
+          }
+          scoreType={scoreType}
+        />
+        <SimulatedRankingCard
+          title={attentionTitle}
+          variant="attention"
+          students={attentionStudents}
+          icon={
+            <WarningIcon
+              size={20}
+              weight="fill"
+              className="text-error-500"
+              aria-hidden="true"
+            />
+          }
+          scoreType={scoreType}
+        />
+      </div>
     </div>
   );
 }

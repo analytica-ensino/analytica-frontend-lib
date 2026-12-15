@@ -108,7 +108,7 @@ describe('UnitExamDataSection', () => {
 
     expect(heading3('Idioma')).not.toBeInTheDocument();
     expect(heading3('Participação')!.closest('.grid')).toHaveClass(
-      'lg:grid-cols-2'
+      '@5xl:grid-cols-2'
     );
   });
 

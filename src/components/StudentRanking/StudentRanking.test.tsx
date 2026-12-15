@@ -31,6 +31,21 @@ describe('StudentRanking', () => {
         ).toBeInTheDocument();
       });
 
+      it('should stack the cards by the room of the block', () => {
+        const { container } = render(
+          <StudentRanking
+            highlightStudents={mockHighlightStudents}
+            attentionStudents={mockAttentionStudents}
+          />
+        );
+
+        expect(container.firstChild).toHaveClass('@container');
+        expect(container.firstChild?.firstChild).toHaveClass(
+          'grid-cols-1',
+          '@5xl:grid-cols-2'
+        );
+      });
+
       it('should render with custom titles', () => {
         render(
           <StudentRanking
@@ -195,7 +210,7 @@ describe('StudentRanking', () => {
           />
         );
 
-        const wrapper = container.firstChild as HTMLElement;
+        const wrapper = container.firstChild?.firstChild as HTMLElement;
         expect(wrapper).toHaveClass('grid');
         expect(wrapper).toHaveClass('gap-4');
       });

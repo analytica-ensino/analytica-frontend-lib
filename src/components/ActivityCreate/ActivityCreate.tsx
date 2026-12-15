@@ -283,7 +283,11 @@ const CreateActivity = ({
   // Books attached to the activity ("Livro da aula", AE-3325), only with the
   // ebooks module on. The AI assistant builds it too, only with its own
   // flag on (AE-3409).
-  const { hasEbooks, hasAiActivityCreation } = useModules();
+  const { hasEbooks, hasAiActivityCreation: isAiActivityCreationOn } =
+    useModules();
+  // Not in the in-person exam: it takes only multiple choice questions, and
+  // the assistant's proposals do not go through that restriction (AE-3413)
+  const hasAiActivityCreation = isAiActivityCreationOn && !isInPersonExam;
   const [isAssistantOpen, setIsAssistantOpen] = useState(false);
   const [filterLabels, setFilterLabels] =
     useState<ActivityFiltersLabels | null>(null);

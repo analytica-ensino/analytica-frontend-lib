@@ -228,18 +228,22 @@ export function ExamCardsRow({
   const withLanguage = showsLanguageCard(hasLanguageChoice, examData.language);
 
   return (
-    <div
-      className={cn(
-        'grid grid-cols-1 gap-4',
-        withLanguage ? 'lg:grid-cols-3' : 'lg:grid-cols-2'
-      )}
-    >
-      <ParticipationCard participation={participation} />
-      {withLanguage && <LanguageCard language={examData.language} />}
-      <TimeCard
-        time={examData.time}
-        examDurationSeconds={examDurationSeconds}
-      />
+    // By the room the block has, not by the window: the AI assistant docked
+    // beside the page narrows it, and the cards then stack (AE-3418).
+    <div className="@container w-full">
+      <div
+        className={cn(
+          'grid grid-cols-1 gap-4',
+          withLanguage ? '@5xl:grid-cols-3' : '@5xl:grid-cols-2'
+        )}
+      >
+        <ParticipationCard participation={participation} />
+        {withLanguage && <LanguageCard language={examData.language} />}
+        <TimeCard
+          time={examData.time}
+          examDurationSeconds={examDurationSeconds}
+        />
+      </div>
     </div>
   );
 }
