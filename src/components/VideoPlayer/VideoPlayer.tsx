@@ -39,14 +39,30 @@ interface PlayerTooltipProps {
   readonly label: string;
   /** Key shown as a keycap next to the text (Figma AE-3310). */
   readonly shortcut?: string;
+  /**
+   * Which edge of the button the tooltip lines up with. The player clips what
+   * leaves it, so the buttons at its ends cannot have a centered tooltip.
+   */
+  readonly align?: 'start' | 'center' | 'end';
   readonly children: ReactNode;
 }
+
+const TOOLTIP_ALIGN_CLASSES = {
+  start: 'left-0 translate-x-0',
+  center: '',
+  end: 'left-auto right-0 translate-x-0',
+};
 
 /**
  * Tooltip for the player buttons, with the keyboard shortcut next to the text.
  * Sits above the button without a portal, so it also shows in fullscreen.
  */
-const PlayerTooltip = ({ label, shortcut, children }: PlayerTooltipProps) => (
+const PlayerTooltip = ({
+  label,
+  shortcut,
+  align = 'center',
+  children,
+}: PlayerTooltipProps) => (
   <Tooltip
     content={
       // Without `color`, Text would apply `text-text-950` and override the
@@ -65,7 +81,7 @@ const PlayerTooltip = ({ label, shortcut, children }: PlayerTooltipProps) => (
         )}
       </Text>
     }
-    contentClassName="px-2 py-1 text-xs"
+    contentClassName={cn('px-2 py-1 text-xs', TOOLTIP_ALIGN_CLASSES[align])}
   >
     {children}
   </Tooltip>
@@ -288,6 +304,19 @@ const formatTime = (seconds: number): string => {
 };
 
 /**
+ * Progress and volume sliders: the thumb follows the theme, in the color of
+ * the filled track, instead of the browser's default blue.
+ */
+const SLIDER_CLASSES = cn(
+  'h-1 bg-neutral-600 rounded-full appearance-none cursor-pointer',
+  'focus:outline-none focus:ring-2 focus:ring-primary-500',
+  '[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:size-4',
+  '[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:bg-primary-700',
+  '[&::-moz-range-thumb]:size-4 [&::-moz-range-thumb]:border-0',
+  '[&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:bg-primary-700'
+);
+
+/**
  * Progress bar component props
  */
 interface ProgressBarProps {
@@ -314,7 +343,7 @@ const ProgressBar = ({
       max={duration || 100}
       value={currentTime}
       onChange={(e) => onSeek(Number.parseFloat(e.target.value))}
-      className="w-full h-1 bg-neutral-600 rounded-full appearance-none cursor-pointer slider:bg-primary-600 focus:outline-none focus:ring-2 focus:ring-primary-500"
+      className={cn('w-full', SLIDER_CLASSES)}
       aria-label="Progresso do vídeo"
       style={{
         background: `linear-gradient(to right, var(--color-primary-700) ${progressPercentage}%, var(--color-secondary-300) ${progressPercentage}%)`,
@@ -374,7 +403,7 @@ const VolumeControls = ({
         max={100}
         value={Math.round(volume * 100)}
         onChange={(e) => onVolumeChange(Number.parseInt(e.target.value))}
-        className="w-20 h-1 bg-neutral-600 rounded-full appearance-none cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-500"
+        className={cn('w-20', SLIDER_CLASSES)}
         aria-label="Volume"
         // O papel de "controle deslizante" já vem do `type="range"`. O que
         // falta é a unidade: sem `aria-valuetext` o leitor fala o número cru
@@ -1945,7 +1974,8 @@ const VideoPlayer = ({
           'relative w-full flex-1 min-h-0 overflow-hidden group',
           // Cinema mode: black bars on the sides of the video (Figma AE-3309).
           isCinemaMode ? 'bg-black' : 'bg-background',
-          'rounded-b-xl',
+          // Without the header, the video is the top of the player too.
+          hideHeader && !isFullscreen ? 'rounded-xl' : 'rounded-b-xl',
           // Hide cursor when controls are hidden and video is playing
           isPlaying && !showControls
             ? 'cursor-none group-hover:cursor-default'
@@ -2055,6 +2085,7 @@ const VideoPlayer = ({
               <PlayerTooltip
                 label={isPlaying ? 'Pausar' : 'Tocar'}
                 shortcut="Espaço"
+                align="start"
               >
                 <IconButton
                   icon={
@@ -2156,6 +2187,7 @@ const VideoPlayer = ({
               <PlayerTooltip
                 label={isFullscreen ? 'Sair da tela cheia' : 'Tela cheia'}
                 shortcut="F"
+                align="end"
               >
                 <IconButton
                   icon={
@@ -2175,7 +2207,7 @@ const VideoPlayer = ({
 
               {/* Picture-in-picture: last button, only where supported */}
               {canPictureInPicture && (
-                <PlayerTooltip label="Janela flutuante">
+                <PlayerTooltip label="Janela flutuante" align="end">
                   <IconButton
                     icon={<PictureInPictureIcon size={getIconSize()} />}
                     onClick={togglePictureInPicture}
