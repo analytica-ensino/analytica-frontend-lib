@@ -254,7 +254,7 @@ describe('PerformanceRanking', () => {
     it('should have correct layout classes', () => {
       const { container } = render(<PerformanceRanking data={mockStateData} />);
 
-      const wrapper = container.firstChild as HTMLElement;
+      const wrapper = container.firstChild?.firstChild as HTMLElement;
       expect(wrapper).toHaveClass('grid');
       expect(wrapper).toHaveClass('gap-4');
     });

@@ -430,7 +430,8 @@ const StackedBar = ({
         <Text
           size="2xs"
           weight="normal"
-          className="w-full text-text-700 text-center leading-tight break-words sm:text-md"
+          // By the chart's own width, so the 12 months fit on one line
+          className="w-full text-text-700 text-center leading-tight break-words @md:text-xs @xl:text-md"
           data-testid={`day-label-${day.label}`}
         >
           {day.label}
@@ -721,95 +722,98 @@ export const TimeChart = ({
     `${value.toLocaleString('pt-BR')}${unitSuffix}`;
 
   return (
-    <div
-      className={cn('grid grid-cols-1 lg:grid-cols-2 gap-4', className)}
-      {...props}
-    >
-      {/* Stacked Bar Chart */}
-      <ChartCard
-        title={barChartTitle}
-        categories={categories}
-        contentGapClassName="gap-8"
-      >
-        {/* Barras empilhadas são divs sem semântica: a área do gráfico vira
-            uma imagem nomeada pelo título e descrita pela tabela sr-only. */}
-        <div
-          role="img"
-          aria-label={barChartTitle}
-          aria-describedby={barTableId}
-          className="flex flex-row min-w-0"
+    // By the room the block has, not by the window: the AI assistant docked
+    // beside the page narrows it, and the cards then stack (AE-3418).
+    <div className={cn('@container w-full', className)} {...props}>
+      <div className="grid grid-cols-1 @5xl:grid-cols-2 gap-4">
+        {/* Stacked Bar Chart */}
+        <ChartCard
+          title={barChartTitle}
+          categories={categories}
+          contentGapClassName="gap-8"
         >
-          <YAxis
-            ticks={yAxisTicks}
-            chartHeight={chartHeight}
-            unitSuffix={unitSuffix}
-          />
-          <div className="w-2 shrink-0 sm:w-4" />
-          <div className="flex-1 min-w-0 relative">
-            <GridLines ticks={yAxisTicks} chartHeight={chartHeight} />
-            <div className="flex flex-row flex-1 gap-1 sm:gap-2 relative z-10">
-              {hoursByPeriod.map((day, index) => (
-                // Equal-width column wrapper: keeps every bucket the same width
-                // even when a bar has no data (its Tooltip is disabled and would
-                // otherwise drop the flex-1 class, collapsing the column).
-                // `min-w-0` lets the columns shrink so 12 monthly buckets fit a
-                // phone screen instead of overflowing the card.
-                <div
-                  key={`${day.label}-${index}`}
-                  className="flex-1 flex min-w-0"
-                >
-                  <StackedBar
-                    day={day}
-                    categories={categories}
-                    maxValue={adjustedMax}
-                    chartHeight={chartHeight}
-                    unitSuffix={unitSuffix}
-                  />
-                </div>
-              ))}
+          {/* Barras empilhadas são divs sem semântica: a área do gráfico vira
+            uma imagem nomeada pelo título e descrita pela tabela sr-only. */}
+          <div
+            role="img"
+            aria-label={barChartTitle}
+            aria-describedby={barTableId}
+            className="@container flex flex-row w-full min-w-0"
+          >
+            <YAxis
+              ticks={yAxisTicks}
+              chartHeight={chartHeight}
+              unitSuffix={unitSuffix}
+            />
+            <div className="w-2 shrink-0 sm:w-4" />
+            <div className="flex-1 min-w-0 relative">
+              <GridLines ticks={yAxisTicks} chartHeight={chartHeight} />
+              <div className="flex flex-row flex-1 gap-1 sm:gap-2 relative z-10">
+                {hoursByPeriod.map((day, index) => (
+                  // Equal-width column wrapper: keeps every bucket the same width
+                  // even when a bar has no data (its Tooltip is disabled and would
+                  // otherwise drop the flex-1 class, collapsing the column).
+                  // `min-w-0` lets the columns shrink so 12 monthly buckets fit a
+                  // phone screen instead of overflowing the card.
+                  <div
+                    key={`${day.label}-${index}`}
+                    className="flex-1 flex min-w-0"
+                  >
+                    <StackedBar
+                      day={day}
+                      categories={categories}
+                      maxValue={adjustedMax}
+                      chartHeight={chartHeight}
+                      unitSuffix={unitSuffix}
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
           </div>
-        </div>
-        <ChartDataTable
-          id={barTableId}
-          caption={`Dados do gráfico: ${barChartTitle}`}
-          columns={['Período', ...categories.map((cat) => cat.label)]}
-          rows={hoursByPeriod.map((day) => [
-            day.label,
-            ...categories.map((cat) => formatValue(getDayValue(day, cat.key))),
-          ])}
-        />
-      </ChartCard>
-
-      {/* Pie Chart */}
-      <ChartCard title={pieChartTitle} categories={categories}>
-        {/* O SVG da pizza é aria-hidden: o leitor de tela recebe o nome do
-            gráfico aqui e os percentuais pela tabela sr-only. */}
-        {/* Clicável, as fatias viram botões: dentro de role="img" eles
-            sumiriam para o leitor de tela, então o grupo leva o nome. */}
-        <div
-          role={onPieSliceClick ? 'group' : 'img'}
-          aria-label={pieChartTitle}
-          aria-describedby={pieTableId}
-          className="flex items-center justify-center py-4"
-        >
-          <PieChart
-            categories={categories}
-            totals={categoryTotals}
-            size={pieSize}
-            onSliceClick={onPieSliceClick}
+          <ChartDataTable
+            id={barTableId}
+            caption={`Dados do gráfico: ${barChartTitle}`}
+            columns={['Período', ...categories.map((cat) => cat.label)]}
+            rows={hoursByPeriod.map((day) => [
+              day.label,
+              ...categories.map((cat) =>
+                formatValue(getDayValue(day, cat.key))
+              ),
+            ])}
           />
-        </div>
-        <ChartDataTable
-          id={pieTableId}
-          caption={`Dados do gráfico: ${pieChartTitle}`}
-          columns={['Categoria', 'Percentual']}
-          rows={categories.map((cat) => [
-            cat.label,
-            `${grandTotal === 0 ? 0 : Math.round((categoryTotals[cat.key] / grandTotal) * 100)}%`,
-          ])}
-        />
-      </ChartCard>
+        </ChartCard>
+
+        {/* Pie Chart */}
+        <ChartCard title={pieChartTitle} categories={categories}>
+          {/* O SVG da pizza é aria-hidden: o leitor de tela recebe o nome do
+            gráfico aqui e os percentuais pela tabela sr-only. */}
+          {/* Clicável, as fatias viram botões: dentro de role="img" eles
+            sumiriam para o leitor de tela, então o grupo leva o nome. */}
+          <div
+            role={onPieSliceClick ? 'group' : 'img'}
+            aria-label={pieChartTitle}
+            aria-describedby={pieTableId}
+            className="flex items-center justify-center py-4"
+          >
+            <PieChart
+              categories={categories}
+              totals={categoryTotals}
+              size={pieSize}
+              onSliceClick={onPieSliceClick}
+            />
+          </div>
+          <ChartDataTable
+            id={pieTableId}
+            caption={`Dados do gráfico: ${pieChartTitle}`}
+            columns={['Categoria', 'Percentual']}
+            rows={categories.map((cat) => [
+              cat.label,
+              `${grandTotal === 0 ? 0 : Math.round((categoryTotals[cat.key] / grandTotal) * 100)}%`,
+            ])}
+          />
+        </ChartCard>
+      </div>
     </div>
   );
 };

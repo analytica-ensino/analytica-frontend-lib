@@ -403,6 +403,16 @@ describe('TimeChart', () => {
 });
 
 describe('calculateHourTicks', () => {
+  it('stacks the charts by the room of the block', () => {
+    const { container } = render(<TimeChart data={studentData} />);
+
+    expect(container.firstChild).toHaveClass('@container');
+    expect(container.firstChild?.firstChild).toHaveClass(
+      'grid-cols-1',
+      '@5xl:grid-cols-2'
+    );
+  });
+
   it('returns [0] for maxHours = 0', () => {
     expect(calculateHourTicks(0)).toEqual([0]);
   });
