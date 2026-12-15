@@ -6245,6 +6245,44 @@ describe('CreateActivity', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('stays out of the in-person exam, which takes only multiple choice questions', () => {
+      render(<CreateActivity {...defaultProps} isInPersonExam />);
+
+      expect(
+        screen.queryByTestId('ai-assistant-button')
+      ).not.toBeInTheDocument();
+      expect(
+        screen.queryByTestId('ai-assistant-panel')
+      ).not.toBeInTheDocument();
+      expect(mockAssistantProviderProps).toEqual({});
+      expect(screen.getByTestId('activity-create-header')).toHaveAttribute(
+        'data-with-ai',
+        'false'
+      );
+      expect(screen.getByTestId('activity-preview')).toHaveAttribute(
+        'data-empty-description',
+        ''
+      );
+    });
+
+    it('offers "Criar com IA" in the online exam', () => {
+      render(
+        <CreateActivity
+          {...defaultProps}
+          enableExamMode
+          activityCategory="PROVA"
+        />
+      );
+
+      expect(screen.getByTestId('ai-assistant-button')).toHaveTextContent(
+        'Criar com IA'
+      );
+      expect(screen.getByTestId('activity-assistant-composer')).toHaveAttribute(
+        'data-exam',
+        'true'
+      );
+    });
+
     it('offers "Criar com IA" and the panel in the activity context', () => {
       render(<CreateActivity {...defaultProps} />);
 
