@@ -194,7 +194,7 @@ export const PapoleProgressTable = <T extends Record<string, unknown>>({
           </Text>
           <div className="w-full lg:w-[400px]">{components.search}</div>
         </div>
-        {components.table}
+        <div className="[&_tbody]:bg-background">{components.table}</div>
         {components.pagination}
       </section>
     )}

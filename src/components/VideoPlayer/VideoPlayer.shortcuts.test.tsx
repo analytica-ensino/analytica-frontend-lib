@@ -197,6 +197,26 @@ describe('VideoPlayer: shortcuts and cinema mode', () => {
     );
   });
 
+  it('keeps the tooltips of the end buttons inside the player', () => {
+    render(<VideoPlayer src="a.mp4" />);
+    const tooltipOf = (label: string) =>
+      screen.getByText(label).closest('[role="tooltip"]');
+
+    expect(tooltipOf('Tocar')).toHaveClass('left-0', 'translate-x-0');
+    expect(tooltipOf('Tela cheia')).toHaveClass('right-0', 'translate-x-0');
+    expect(tooltipOf('Velocidade de reprodução')).toHaveClass('left-1/2');
+  });
+
+  it('rounds the top corners only without the header', () => {
+    const { rerender } = render(<VideoPlayer src="a.mp4" title="Aula" />);
+    const player = screen.getByRole('region', { name: /Reprodutor de vídeo/ });
+    expect(player).toHaveClass('rounded-b-xl');
+
+    rerender(<VideoPlayer src="a.mp4" title="Aula" hideHeader />);
+    expect(player).toHaveClass('rounded-xl');
+    expect(player).not.toHaveClass('rounded-b-xl');
+  });
+
   it('C toggles subtitles when they exist', async () => {
     const track = { mode: 'hidden' };
     Object.defineProperty(HTMLTrackElement.prototype, 'track', {

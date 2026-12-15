@@ -126,7 +126,8 @@ export const PapoleVideoLibrary = ({
         <LibraryOverlay
           label="Progresso por estudante"
           onClose={progressPage.close}
-          className="overflow-y-auto"
+          // Off-white, so the white cards, rows and search stand out
+          className="overflow-y-auto bg-secondary-50"
           data-testid="papole-video-library-progress"
         >
           <PapoleProgressByStudent

@@ -96,6 +96,12 @@ const TOOLTIP_HOVER_CLOSE_DELAY_MS = 150;
 /** The least room the portal tooltip keeps from the viewport edges. */
 const VIEWPORT_MARGIN_PX = 8;
 
+/**
+ * CSS mode: hides the tooltip on screen. A trigger that keeps the focus after
+ * a click would otherwise show its tooltip next to the hovered one's.
+ */
+let hideShownTooltip: (() => void) | null = null;
+
 /** Where the portal tooltip ended up, after fitting it in the viewport. */
 type PortalPlacement = { top: number; left: number; side: TooltipPosition };
 
@@ -186,7 +192,10 @@ export function Tooltip({
   const [open, setOpen] = useState(false);
   /** CSS mode: whether the trigger is hovered or holds focus. */
   const [active, setActive] = useState(false);
-  /** CSS mode: hidden by Escape until the pointer/focus leaves. */
+  /**
+   * CSS mode: hidden by Escape, by the pointer leaving a clicked trigger or by
+   * another tooltip, until the trigger is hovered or focused again.
+   */
   const [dismissed, setDismissed] = useState(false);
   const [coords, setCoords] = useState<PortalPlacement>({
     top: 0,
@@ -308,22 +317,55 @@ export function Tooltip({
     const node = wrapperRef.current;
     if (!node) return;
 
-    const handleEnter = () => setActive(true);
-    const handleLeave = () => {
+    // Whether the pointer pressed the trigger: tells the focus a click leaves
+    // behind from the keyboard's.
+    let pressed = false;
+    const handlePointerDown = () => {
+      pressed = true;
+    };
+    const hide = () => setDismissed(true);
+    const release = () => {
+      if (hideShownTooltip === hide) hideShownTooltip = null;
+    };
+    const handleEnter = () => {
+      if (hideShownTooltip !== hide) hideShownTooltip?.();
+      hideShownTooltip = hide;
+      setActive(true);
+      setDismissed(false);
+    };
+    const handleMouseLeave = () => {
+      const focused = node.contains(document.activeElement);
+      // Focused by the keyboard: the tooltip belongs to the focus, not to the
+      // pointer passing by.
+      if (focused && !pressed) return;
+      release();
+      setActive(false);
+      // A click leaves the focus on the trigger, and the focus alone would
+      // keep the tooltip open after the pointer is gone.
+      setDismissed(focused);
+      pressed = focused;
+    };
+    const handleFocusOut = () => {
+      pressed = false;
+      // Still hovered: it stays on screen until another tooltip opens.
+      if (!node.matches(':hover')) release();
       setActive(false);
       setDismissed(false);
     };
 
+    node.addEventListener('pointerdown', handlePointerDown);
     node.addEventListener('mouseenter', handleEnter);
-    node.addEventListener('mouseleave', handleLeave);
+    node.addEventListener('mouseleave', handleMouseLeave);
     node.addEventListener('focusin', handleEnter);
-    node.addEventListener('focusout', handleLeave);
+    node.addEventListener('focusout', handleFocusOut);
 
     return () => {
+      node.removeEventListener('pointerdown', handlePointerDown);
       node.removeEventListener('mouseenter', handleEnter);
-      node.removeEventListener('mouseleave', handleLeave);
+      node.removeEventListener('mouseleave', handleMouseLeave);
       node.removeEventListener('focusin', handleEnter);
-      node.removeEventListener('focusout', handleLeave);
+      node.removeEventListener('focusout', handleFocusOut);
+      release();
       setActive(false);
       setDismissed(false);
     };
