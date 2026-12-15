@@ -180,14 +180,8 @@ export function RankingLayout({
   return (
     // By the room the block has, not by the window: the AI assistant docked
     // beside the page narrows it, and the cards then stack (AE-3418).
-    <div className="@container w-full">
-      <div
-        className={cn(
-          'grid grid-cols-1 @5xl:grid-cols-2 print:grid-cols-2 w-full gap-4',
-          className
-        )}
-        {...props}
-      >
+    <div className={cn('@container w-full', className)} {...props}>
+      <div className="grid grid-cols-1 @5xl:grid-cols-2 print:grid-cols-2 w-full gap-4">
         {children}
       </div>
     </div>

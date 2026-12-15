@@ -315,6 +315,16 @@ describe('ExamCardsRow', () => {
       />
     );
 
+  it('stacks the cards by the room of the block, not of the window', () => {
+    const { container } = renderRow(true);
+
+    expect(container.firstChild).toHaveClass('@container');
+    expect(container.firstChild?.firstChild).toHaveClass(
+      'grid-cols-1',
+      '@5xl:grid-cols-3'
+    );
+  });
+
   it('lays Participação, Idioma and Tempo side by side', () => {
     renderRow(true);
 
@@ -327,7 +337,7 @@ describe('ExamCardsRow', () => {
     expect(
       screen.getByRole('heading', { level: 3, name: 'Tempo' })
     ).toBeInTheDocument();
-    expect(rowOf('Participação')).toHaveClass('lg:grid-cols-3');
+    expect(rowOf('Participação')).toHaveClass('@5xl:grid-cols-3');
   });
 
   it('drops Idioma when the cut has no day 1, the other two sharing the row', () => {
@@ -336,7 +346,7 @@ describe('ExamCardsRow', () => {
     expect(
       screen.queryByRole('heading', { level: 3, name: 'Idioma' })
     ).not.toBeInTheDocument();
-    expect(rowOf('Participação')).toHaveClass('lg:grid-cols-2');
+    expect(rowOf('Participação')).toHaveClass('@5xl:grid-cols-2');
     // Tempo keeps its stacked tiles: it is not alone on the row.
     expect(cardOf('Tempo')).not.toHaveClass('lg:col-span-2');
   });

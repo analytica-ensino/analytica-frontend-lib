@@ -220,7 +220,9 @@ describe('UnitStudentRankings', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Ana Maria')).toBeInTheDocument();
     expect(screen.getByText('Arthur Ribeiro')).toBeInTheDocument();
-    expect(container.firstElementChild).toHaveClass('lg:grid-cols-2');
+    expect(container.firstElementChild?.firstElementChild).toHaveClass(
+      '@5xl:grid-cols-2'
+    );
   });
 
   it('names the student alone: the school is the report’s', () => {

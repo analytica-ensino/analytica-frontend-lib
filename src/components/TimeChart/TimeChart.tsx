@@ -430,7 +430,8 @@ const StackedBar = ({
         <Text
           size="2xs"
           weight="normal"
-          className="w-full text-text-700 text-center leading-tight break-words sm:text-md"
+          // By the chart's own width, so the 12 months fit on one line
+          className="w-full text-text-700 text-center leading-tight break-words @md:text-xs @xl:text-md"
           data-testid={`day-label-${day.label}`}
         >
           {day.label}
@@ -723,11 +724,8 @@ export const TimeChart = ({
   return (
     // By the room the block has, not by the window: the AI assistant docked
     // beside the page narrows it, and the cards then stack (AE-3418).
-    <div className="@container w-full">
-      <div
-        className={cn('grid grid-cols-1 @5xl:grid-cols-2 gap-4', className)}
-        {...props}
-      >
+    <div className={cn('@container w-full', className)} {...props}>
+      <div className="grid grid-cols-1 @5xl:grid-cols-2 gap-4">
         {/* Stacked Bar Chart */}
         <ChartCard
           title={barChartTitle}
@@ -740,7 +738,7 @@ export const TimeChart = ({
             role="img"
             aria-label={barChartTitle}
             aria-describedby={barTableId}
-            className="flex flex-row min-w-0"
+            className="@container flex flex-row w-full min-w-0"
           >
             <YAxis
               ticks={yAxisTicks}
