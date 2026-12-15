@@ -132,27 +132,35 @@ export function UnitStudentRankings({
   onStudentClick?: (student: EnemMomentRankedStudent) => void;
 }>) {
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-      <EnemMomentRankingCard
-        title="Estudantes em destaque"
-        variant="highlight"
-        ranking={highlights}
-        toItem={toHighlightItem}
-        onStudentClick={onStudentClick}
-        headerIcon={
-          <MedalIcon size={14} className="text-text-950" aria-hidden="true" />
-        }
-      />
-      <EnemMomentRankingCard
-        title="Estudantes com maior dificuldade"
-        variant="attention"
-        ranking={struggling}
-        toItem={toAttentionItem}
-        onStudentClick={onStudentClick}
-        headerIcon={
-          <SealWarningIcon size={14} className="text-text" aria-hidden="true" />
-        }
-      />
+    // By the room the block has, not by the window: the AI assistant docked
+    // beside the page narrows it, and the cards then stack (AE-3418).
+    <div className="@container w-full">
+      <div className="grid grid-cols-1 @5xl:grid-cols-2 gap-4">
+        <EnemMomentRankingCard
+          title="Estudantes em destaque"
+          variant="highlight"
+          ranking={highlights}
+          toItem={toHighlightItem}
+          onStudentClick={onStudentClick}
+          headerIcon={
+            <MedalIcon size={14} className="text-text-950" aria-hidden="true" />
+          }
+        />
+        <EnemMomentRankingCard
+          title="Estudantes com maior dificuldade"
+          variant="attention"
+          ranking={struggling}
+          toItem={toAttentionItem}
+          onStudentClick={onStudentClick}
+          headerIcon={
+            <SealWarningIcon
+              size={14}
+              className="text-text"
+              aria-hidden="true"
+            />
+          }
+        />
+      </div>
     </div>
   );
 }
