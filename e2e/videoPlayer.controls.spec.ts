@@ -67,3 +67,33 @@ test('hands the focus back to the speed button after a keyboard choice', async (
       .evaluate((video: HTMLVideoElement) => video.playbackRate)
   ).toBe(1.25);
 });
+
+test('shows one whole tooltip at a time, also with a clicked button focused', async ({
+  page,
+}) => {
+  await openStory(page);
+  const player = page.getByRole('region', { name: /Reprodutor de vídeo/ });
+  const play = page.getByRole('button', { name: /^(Reproduzir|Pausar)$/ });
+  const tooltip = page.locator('[role="tooltip"]:visible');
+
+  const expectInsidePlayer = async () => {
+    await expect(tooltip).toHaveCount(1);
+    const tip = (await tooltip.boundingBox())!;
+    const box = (await player.boundingBox())!;
+    expect(tip.x).toBeGreaterThanOrEqual(box.x);
+    expect(tip.x + tip.width).toBeLessThanOrEqual(box.x + box.width);
+  };
+
+  await play.click();
+  // The key turns the focus into a visible one
+  await page.keyboard.press('Space');
+  await expect(tooltip).toContainText('Espaço');
+  await expectInsidePlayer();
+
+  await page.getByRole('button', { name: 'Ativar tela cheia' }).hover();
+  await expect(tooltip).toContainText('Tela cheia');
+  await expectInsidePlayer();
+
+  await page.mouse.move(640, 300);
+  await expect(tooltip).toHaveCount(0);
+});

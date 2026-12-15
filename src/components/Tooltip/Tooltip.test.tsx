@@ -467,6 +467,53 @@ describe('Tooltip', () => {
       expect(tooltip).not.toHaveClass('!invisible');
     });
 
+    it('esconde o tooltip CSS quando o ponteiro sai do gatilho ainda focado', () => {
+      render(
+        <Tooltip content="Ajuda">
+          <button>Info</button>
+        </Tooltip>
+      );
+      const button = screen.getByRole('button');
+      const wrapper = button.parentElement as HTMLElement;
+      const tooltip = screen.getByRole('tooltip');
+
+      fireEvent.mouseEnter(wrapper);
+      act(() => button.focus());
+      expect(tooltip).not.toHaveClass('!invisible');
+
+      fireEvent.mouseLeave(wrapper);
+      expect(button).toHaveFocus();
+      expect(tooltip).toHaveClass('!invisible');
+
+      fireEvent.mouseEnter(wrapper);
+      expect(tooltip).not.toHaveClass('!invisible');
+    });
+
+    it('mostra um tooltip CSS por vez', () => {
+      render(
+        <>
+          <Tooltip content="Tocar">
+            <button>A</button>
+          </Tooltip>
+          <Tooltip content="Tela cheia">
+            <button>B</button>
+          </Tooltip>
+        </>
+      );
+      const [a, b] = screen.getAllByRole('button');
+      const [tipA, tipB] = screen.getAllByRole('tooltip');
+
+      act(() => a.focus());
+      fireEvent.mouseEnter(b.parentElement as HTMLElement);
+      expect(tipA).toHaveClass('!invisible');
+      expect(tipB).not.toHaveClass('!invisible');
+
+      act(() => a.blur());
+      act(() => a.focus());
+      expect(tipA).not.toHaveClass('!invisible');
+      expect(tipB).toHaveClass('!invisible');
+    });
+
     it('Escape fecha o tooltip em portal e usa id único', () => {
       render(
         <Tooltip content="Ajuda" usePortal>
