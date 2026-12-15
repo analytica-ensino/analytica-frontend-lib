@@ -467,7 +467,28 @@ describe('Tooltip', () => {
       expect(tooltip).not.toHaveClass('!invisible');
     });
 
-    it('esconde o tooltip CSS quando o ponteiro sai do gatilho ainda focado', () => {
+    it('mantém o tooltip CSS do foco de teclado quando o ponteiro só passa', () => {
+      render(
+        <Tooltip content="Ajuda">
+          <button>Info</button>
+        </Tooltip>
+      );
+      const button = screen.getByRole('button');
+      const wrapper = button.parentElement as HTMLElement;
+      const tooltip = screen.getByRole('tooltip');
+
+      act(() => button.focus());
+      fireEvent.mouseEnter(wrapper);
+      fireEvent.mouseLeave(wrapper);
+      expect(button).toHaveFocus();
+      expect(tooltip).not.toHaveClass('!invisible');
+
+      // Continua aberto, então o Escape ainda o fecha
+      fireEvent.keyDown(document, { key: 'Escape' });
+      expect(tooltip).toHaveClass('!invisible');
+    });
+
+    it('esconde o tooltip CSS quando o ponteiro sai do gatilho clicado', () => {
       render(
         <Tooltip content="Ajuda">
           <button>Info</button>
@@ -478,6 +499,7 @@ describe('Tooltip', () => {
       const tooltip = screen.getByRole('tooltip');
 
       fireEvent.mouseEnter(wrapper);
+      fireEvent.pointerDown(button);
       act(() => button.focus());
       expect(tooltip).not.toHaveClass('!invisible');
 
@@ -485,8 +507,11 @@ describe('Tooltip', () => {
       expect(button).toHaveFocus();
       expect(tooltip).toHaveClass('!invisible');
 
+      // O foco segue sendo o do clique, mesmo ao passar de novo sem clicar
       fireEvent.mouseEnter(wrapper);
       expect(tooltip).not.toHaveClass('!invisible');
+      fireEvent.mouseLeave(wrapper);
+      expect(tooltip).toHaveClass('!invisible');
     });
 
     it('mostra um tooltip CSS por vez', () => {

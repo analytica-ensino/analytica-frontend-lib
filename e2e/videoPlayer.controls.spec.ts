@@ -97,3 +97,23 @@ test('shows one whole tooltip at a time, also with a clicked button focused', as
   await page.mouse.move(640, 300);
   await expect(tooltip).toHaveCount(0);
 });
+
+test('keeps the tooltip of a keyboard-focused button after the pointer passes over it', async ({
+  page,
+}) => {
+  await openStory(page);
+  const speed = page.getByRole('button', { name: 'Velocidade de reprodução' });
+  const tooltip = page.locator('[role="tooltip"]:visible');
+
+  // A key first, so the browser takes the focus as the keyboard's
+  await page.keyboard.press('Tab');
+  await speed.focus();
+  await expect(tooltip).toContainText('Velocidade de reprodução');
+
+  await speed.hover();
+  await page.mouse.move(640, 300);
+
+  await expect(speed).toBeFocused();
+  await expect(tooltip).toHaveCount(1);
+  await expect(tooltip).toContainText('Velocidade de reprodução');
+});

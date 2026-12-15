@@ -193,7 +193,7 @@ export function Tooltip({
   /** CSS mode: whether the trigger is hovered or holds focus. */
   const [active, setActive] = useState(false);
   /**
-   * CSS mode: hidden by Escape, by the pointer leaving a focused trigger or by
+   * CSS mode: hidden by Escape, by the pointer leaving a clicked trigger or by
    * another tooltip, until the trigger is hovered or focused again.
    */
   const [dismissed, setDismissed] = useState(false);
@@ -317,6 +317,12 @@ export function Tooltip({
     const node = wrapperRef.current;
     if (!node) return;
 
+    // Whether the pointer pressed the trigger: tells the focus a click leaves
+    // behind from the keyboard's.
+    let pressed = false;
+    const handlePointerDown = () => {
+      pressed = true;
+    };
     const hide = () => setDismissed(true);
     const release = () => {
       if (hideShownTooltip === hide) hideShownTooltip = null;
@@ -328,25 +334,33 @@ export function Tooltip({
       setDismissed(false);
     };
     const handleMouseLeave = () => {
+      const focused = node.contains(document.activeElement);
+      // Focused by the keyboard: the tooltip belongs to the focus, not to the
+      // pointer passing by.
+      if (focused && !pressed) return;
       release();
       setActive(false);
       // A click leaves the focus on the trigger, and the focus alone would
       // keep the tooltip open after the pointer is gone.
-      setDismissed(node.contains(document.activeElement));
+      setDismissed(focused);
+      pressed = focused;
     };
     const handleFocusOut = () => {
+      pressed = false;
       // Still hovered: it stays on screen until another tooltip opens.
       if (!node.matches(':hover')) release();
       setActive(false);
       setDismissed(false);
     };
 
+    node.addEventListener('pointerdown', handlePointerDown);
     node.addEventListener('mouseenter', handleEnter);
     node.addEventListener('mouseleave', handleMouseLeave);
     node.addEventListener('focusin', handleEnter);
     node.addEventListener('focusout', handleFocusOut);
 
     return () => {
+      node.removeEventListener('pointerdown', handlePointerDown);
       node.removeEventListener('mouseenter', handleEnter);
       node.removeEventListener('mouseleave', handleMouseLeave);
       node.removeEventListener('focusin', handleEnter);
