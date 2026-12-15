@@ -156,6 +156,26 @@ export const BOOK = `
   </div>
 </main>`;
 
+/**
+ * The same book in the English package format (EB10 on): the contents in an
+ * `ol.index` and the answer of "show-answer" open in the HTML.
+ */
+export const ENGLISH_BOOK = `
+<main class="ebook-book">
+  <div id="book" class="book">
+    <div class="page page-cover" data-section="cover" data-density="hard"><h1>Capa</h1></div>
+    <div class="page" data-section="title-page"><p>Rosto</p></div>
+    <div class="page" data-section="contents"><ol class="index"><li><a href="#river">A história</a></li><li><a href="#quick-test">Vamos testar?</a></li></ol></div>
+    <div class="page" data-section="river" id="river"><p>Rio</p></div>
+    <div class="page" data-section="quick-test" id="quick-test">
+      <button type="button" class="show-answer" aria-expanded="false">Ver resposta</button>
+      <p class="answer">Resposta</p>
+    </div>
+    <div class="page" data-section="book-info"><p data-section="end">Fim!</p></div>
+    <div class="page page-back-cover" data-density="hard"><p>Contracapa</p></div>
+  </div>
+</main>`;
+
 /** A Guia do Professor: sections in scroll, with contents. */
 export const GUIDE = `
 <main class="ebook prof">

@@ -21,23 +21,37 @@ export const EBOOK_FORMAT = {
 
 /**
  * Classes of the book the reader sets or acts on, which the format doc does
- * not name yet: they keep the names of the packages delivered so far.
+ * not name yet. Each one has two names: the English one of the packages in
+ * the English format (EB10 on) and the Portuguese one of the packages
+ * delivered before it (the EB40 fixture). The reader sets, and looks for,
+ * both, so the book's CSS finds the name it was written with.
  */
 export const EBOOK_CLASS = {
   /** On `#book` once the book layout is built */
-  OPEN: 'aberto',
+  OPEN: ['opened', 'aberto'],
   /** On `#book` in the scroll layout */
-  SCROLL: 'rolagem',
+  SCROLL: ['scroll-mode', 'rolagem'],
   /** On `#book` while the cover, or the back cover, is alone on screen */
-  ON_COVER: 'na-capa',
-  ON_BACK_COVER: 'na-contracapa',
+  ON_COVER: ['on-cover', 'na-capa'],
+  ON_BACK_COVER: ['on-back-cover', 'na-contracapa'],
   /** On the element being narrated */
-  READING: 'lendo',
+  READING: ['reading', 'lendo'],
   /** A "Ver resposta" button: it opens and closes the answer right after it */
-  ANSWER_BUTTON: 'ver-resposta',
-  /** The contents list of older packages, when no `<nav>` has links */
-  OLD_CONTENTS: 'indice',
+  ANSWER_BUTTON: ['show-answer', 'ver-resposta'],
+  /** The book's contents list, when no `<nav>` has links */
+  CONTENTS: ['index', 'indice'],
 } as const;
+
+/**
+ * Selector of every name of a class of {@link EBOOK_CLASS}.
+ *
+ * @param names - The names of the class
+ * @returns A selector list, one class per name
+ * @example
+ * ebookClassSelector(EBOOK_CLASS.ANSWER_BUTTON); // '.show-answer, .ver-resposta'
+ */
+export const ebookClassSelector = (names: readonly string[]): string =>
+  names.map((name) => `.${name}`).join(', ');
 
 /** One segment of the recorded narration, tied to an element by `data-segment`. */
 export interface EbookNarrationSegment {

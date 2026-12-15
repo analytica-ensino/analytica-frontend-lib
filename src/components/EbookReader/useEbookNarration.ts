@@ -34,8 +34,8 @@ const SEEK_PAST_S = 0.02;
 /** Attribute that names a page's section. */
 const SECTION_ATTRIBUTE = EBOOK_FORMAT.SECTION_ATTRIBUTE;
 
-/** Class the book's CSS gives the block being read. */
-const READING_CLASS = EBOOK_CLASS.READING;
+/** Classes the book's CSS gives the block being read (both names, see EBOOK_CLASS). */
+const READING_CLASSES = EBOOK_CLASS.READING;
 
 /** Where the audio description switch is kept, per browser. */
 export const AUDIO_DESCRIPTION_STORAGE_KEY = 'ebook:audio-description';
@@ -183,7 +183,7 @@ export const useEbookNarration = ({
 
   const clearHighlight = useCallback(() => {
     highlightedRef.current.forEach((element) =>
-      element.classList.remove(READING_CLASS)
+      element.classList.remove(...READING_CLASSES)
     );
     highlightedRef.current = [];
   }, []);
@@ -273,7 +273,7 @@ export const useEbookNarration = ({
           )
           .filter((element): element is Element => !!element);
         highlightedRef.current.forEach((element) =>
-          element.classList.add(READING_CLASS)
+          element.classList.add(...READING_CLASSES)
         );
       };
 
