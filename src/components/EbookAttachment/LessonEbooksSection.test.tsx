@@ -39,6 +39,26 @@ describe('LessonEbooksSection', () => {
     expect(props.onAdd).toHaveBeenCalledTimes(1);
   });
 
+  it('names the section after what is being built', () => {
+    render(
+      <LessonEbooksSection
+        title="Livro da atividade"
+        ebooks={[]}
+        {...handlers()}
+      />
+    );
+
+    expect(
+      screen.getByRole('heading', { name: 'Livro da atividade' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: 'Livro da atividade' })
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { name: 'Livro da aula' })
+    ).not.toBeInTheDocument();
+  });
+
   it('lists the books with their code, theme, year and segment', () => {
     render(
       <LessonEbooksSection
