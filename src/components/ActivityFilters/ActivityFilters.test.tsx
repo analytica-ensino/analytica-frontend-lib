@@ -48,27 +48,49 @@ jest.mock('../../components/DropdownMenu/DropdownMenu', () => ({
       {children}
     </div>
   ),
-  DropdownMenuTrigger: ({ children }: { children: React.ReactNode }) => (
-    <div data-testid="dropdown-trigger">{children}</div>
-  ),
+  DropdownMenuTrigger: ({
+    children,
+    ref,
+  }: {
+    children: React.ReactNode;
+    ref?: React.Ref<HTMLElement>;
+  }) => {
+    mockDropdownRefs.trigger = ref;
+    return <div data-testid="dropdown-trigger">{children}</div>;
+  },
   DropdownMenuContent: ({
     children,
     className,
     align,
+    portal,
+    maxHeight,
+    triggerRef,
   }: {
     children: React.ReactNode;
     className?: string;
     align?: string;
-  }) => (
-    <div
-      data-testid="dropdown-content"
-      className={className}
-      data-align={align}
-    >
-      {children}
-    </div>
-  ),
+    portal?: boolean;
+    maxHeight?: number;
+    triggerRef?: React.RefObject<HTMLElement | null>;
+  }) => {
+    mockDropdownRefs.content = triggerRef;
+    return (
+      <div
+        data-testid="dropdown-content"
+        className={className}
+        data-align={align}
+        data-portal={String(portal)}
+        data-max-height={maxHeight}
+      >
+        {children}
+      </div>
+    );
+  },
 }));
+
+// Refs the mocked trigger and content received, to check the menu is anchored
+// to the trigger it opens from.
+const mockDropdownRefs: { trigger?: unknown; content?: unknown } = {};
 
 // Mock useQuestionFiltersStore
 const mockAppliedFilters = jest.fn<unknown, []>(() => null);
@@ -1277,6 +1299,23 @@ describe('ActivityFiltersPopover', () => {
 
     expect(screen.getByTestId('button')).toBeInTheDocument();
     expect(screen.getByText('Filtro de questões')).toBeInTheDocument();
+  });
+
+  it('portals the menu anchored to the trigger so it is sized to the room below it', () => {
+    mockDropdownRefs.trigger = undefined;
+    mockDropdownRefs.content = undefined;
+
+    render(<ActivityFiltersPopover {...defaultProps} />);
+
+    const content = screen.getByTestId('dropdown-content');
+    expect(content).toHaveAttribute('data-portal', 'true');
+    expect(content).toHaveAttribute('data-max-height', '720');
+    // The menu measures the same element the trigger is attached to
+    expect(mockDropdownRefs.trigger).toBeDefined();
+    expect(mockDropdownRefs.content).toBe(mockDropdownRefs.trigger);
+    // No viewport-based cap of its own: the menu sets the height from the
+    // trigger's position, and a class cap would let it run past the screen
+    expect(content.className).not.toContain('max-h-');
   });
 
   it('should render trigger button with custom label', () => {
