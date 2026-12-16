@@ -52,7 +52,7 @@ interface ActivityPreviewProps {
    */
   onPositionsChange?: (orderedQuestions: PreviewQuestion[]) => void;
   isDark?: boolean;
-  /** Shown after the questions, e.g. the attached books ("Livro da aula") */
+  /** Shown after the questions, e.g. the attached books ("Livro da atividade") */
   children?: ReactNode;
   /** The empty state's hint, when there is more than the bank to add from */
   emptyDescription?: string;

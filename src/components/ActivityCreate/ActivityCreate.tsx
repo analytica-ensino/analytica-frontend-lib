@@ -280,8 +280,8 @@ const CreateActivity = ({
   const lastSavedQuestionsRef = useRef<PreviewQuestion[]>([]);
   const hasAppliedInitialFiltersRef = useRef(false);
 
-  // Books attached to the activity ("Livro da aula", AE-3325), only with the
-  // ebooks module on. The AI assistant builds it too, only with its own
+  // Books attached to the activity ("Livro da atividade", AE-3325), only with
+  // the ebooks module on. The AI assistant builds it too, only with its own
   // flag on (AE-3409).
   const { hasEbooks, hasAiActivityCreation: isAiActivityCreationOn } =
     useModules();
@@ -1390,6 +1390,7 @@ const CreateActivity = ({
 
   const ebooksSection = hasEbooks ? (
     <LessonEbooksSection
+      title={isExam ? 'Livro da prova' : 'Livro da atividade'}
       ebooks={ebooks}
       onAdd={() => setIsEbookPickerOpen(true)}
       onRemove={(ebookId) =>

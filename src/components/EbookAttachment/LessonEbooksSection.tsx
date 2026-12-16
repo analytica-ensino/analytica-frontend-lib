@@ -12,6 +12,12 @@ import {
 import type { AttachableEbook } from '../../types/ebookAttachment';
 
 export interface LessonEbooksSectionProps {
+  /**
+   * Heading of the section, named after what is being built: "Livro da aula"
+   * (the default) for the recommended class, "Livro da atividade" or "Livro da
+   * prova" for the activity (AE-3421)
+   */
+  title?: string;
   /** The attached books, in order */
   ebooks: AttachableEbook[];
   /** Opens the selection page */
@@ -21,12 +27,14 @@ export interface LessonEbooksSectionProps {
 }
 
 /**
- * "Livro da aula" (AE-3325): the books attached to the activity or the
- * recommended class being built, below its preview. Empty, only the button to
- * add; with books, their count, "Remover tudo", one card per book with its
- * own trash button, and the button to add more.
+ * "Livro da aula" / "Livro da atividade" (AE-3325, AE-3421): the books
+ * attached to the recommended class or the activity being built, below its
+ * preview. Empty, only the button to add; with books, their count, "Remover
+ * tudo", one card per book with its own trash button, and the button to add
+ * more.
  */
 export const LessonEbooksSection = ({
+  title = 'Livro da aula',
   ebooks,
   onAdd,
   onRemove,
@@ -41,7 +49,7 @@ export const LessonEbooksSection = ({
     <div className="flex flex-row items-center gap-2 text-text-950">
       <BookOpenTextIcon size={24} aria-hidden="true" />
       <Text as="h3" id="lesson-ebooks-title" size="lg" weight="bold">
-        Livro da aula
+        {title}
       </Text>
     </div>
 

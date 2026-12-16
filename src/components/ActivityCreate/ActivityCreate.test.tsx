@@ -386,17 +386,19 @@ jest.mock('../EbookAttachment', () => ({
   sameEbookIds: jest.requireActual('../EbookAttachment/ebookAttachment.utils')
     .sameEbookIds,
   LessonEbooksSection: ({
+    title,
     ebooks,
     onAdd,
     onRemove,
     onRemoveAll,
   }: {
+    title?: string;
     ebooks: { id: string }[];
     onAdd: () => void;
     onRemove: (id: string) => void;
     onRemoveAll: () => void;
   }) => (
-    <div data-testid="lesson-ebooks">
+    <div data-testid="lesson-ebooks" data-title={title}>
       <span data-testid="lesson-ebook-ids">
         {ebooks.map((ebook) => ebook.id).join(',')}
       </span>
@@ -5935,7 +5937,9 @@ describe('CreateActivity', () => {
       });
 
     /** Opens the draft with one question and one attached book. */
-    const openDraft = async () => {
+    const openDraft = async (
+      props: Partial<React.ComponentProps<typeof CreateActivity>> = {}
+    ) => {
       mockParams.type = 'rascunho';
       mockParams.id = 'draft-ebooks';
       mockApiClient.get = jest.fn((url: string) => {
@@ -5966,7 +5970,7 @@ describe('CreateActivity', () => {
         },
       });
 
-      render(<CreateActivity {...defaultProps} />);
+      render(<CreateActivity {...defaultProps} {...props} />);
       await waitFor(() => {
         expect(screen.getByTestId('question-q1')).toBeInTheDocument();
       });
@@ -6006,6 +6010,27 @@ describe('CreateActivity', () => {
       for (const [, payload] of (mockApiClient.patch as jest.Mock).mock.calls) {
         expect(payload).not.toHaveProperty('ebookIds');
       }
+    });
+
+    it('names the section after the activity', async () => {
+      await openDraft();
+
+      expect(screen.getByTestId('lesson-ebooks')).toHaveAttribute(
+        'data-title',
+        'Livro da atividade'
+      );
+    });
+
+    it.each([
+      ['online exam', { enableExamMode: true }],
+      ['in-person exam', { isInPersonExam: true }],
+    ])('names the section after the exam in the %s', async (_, props) => {
+      await openDraft(props);
+
+      expect(screen.getByTestId('lesson-ebooks')).toHaveAttribute(
+        'data-title',
+        'Livro da prova'
+      );
     });
 
     it('shows the books of the draft and saves a removal', async () => {

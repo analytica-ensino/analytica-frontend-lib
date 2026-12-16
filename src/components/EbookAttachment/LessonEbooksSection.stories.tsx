@@ -27,9 +27,8 @@ const books: AttachableEbook[] = [
 ];
 
 /**
- * "Livro da aula" no fim da prévia da atividade ou da aula recomendada:
- * vazio, só o botão; com livros, a contagem, "Remover tudo" e um card por
- * livro.
+ * "Livro da aula" at the end of the recommended class preview: empty, only
+ * the button; with books, the count, "Remover tudo" and one card per book.
  */
 export const LivroDaAula: Story = () => {
   const [ebooks, setEbooks] = useState<AttachableEbook[]>(books);
@@ -52,6 +51,22 @@ export const SemLivros: Story = () => (
   <div className="max-w-md bg-background p-4">
     <LessonEbooksSection
       ebooks={[]}
+      onAdd={() => undefined}
+      onRemove={() => undefined}
+      onRemoveAll={() => undefined}
+    />
+  </div>
+);
+
+/**
+ * The same section in "Criar atividade", named after the activity (AE-3421);
+ * "Criar prova" passes "Livro da prova".
+ */
+export const LivroDaAtividade: Story = () => (
+  <div className="max-w-md bg-background p-4">
+    <LessonEbooksSection
+      title="Livro da atividade"
+      ebooks={books}
       onAdd={() => undefined}
       onRemove={() => undefined}
       onRemoveAll={() => undefined}

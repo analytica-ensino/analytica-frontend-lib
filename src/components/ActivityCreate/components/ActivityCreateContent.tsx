@@ -68,7 +68,7 @@ interface SmallScreenLayoutProps {
   onRemoveQuestion: (questionId: string) => void;
   onReorder: (questions: PreviewQuestion[]) => void;
   filtersKey?: number;
-  /** Shown in the preview after the questions ("Livro da aula") */
+  /** Shown in the preview after the questions ("Livro da atividade") */
   previewExtra?: ReactNode;
   /**
    * Scopes the question bank to one institution. Only needed by a SUPER_ADMIN
@@ -274,7 +274,7 @@ interface DesktopLayoutProps {
   onRemoveQuestion: (questionId: string) => void;
   onReorder: (questions: PreviewQuestion[]) => void;
   filtersKey?: number;
-  /** Shown in the preview after the questions ("Livro da aula") */
+  /** Shown in the preview after the questions ("Livro da atividade") */
   previewExtra?: ReactNode;
   /** See `SmallScreenLayoutProps.questionsInstitutionId`. */
   questionsInstitutionId?: string;
