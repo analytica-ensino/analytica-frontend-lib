@@ -100,11 +100,15 @@
 
 /*
  * Papolê reader (AE-3392): the book sits on the reader's green, as in the
- * Figma. The book's CSS paints `.ebook-content` as the table behind its
- * pages; the variant's selector outranks it, and the pages keep their own
- * colors.
+ * Figma. The book's CSS paints the table behind its pages, on `.ebook-content`
+ * (older packages) or on its `<main>` (`.ebook-book`, the English ones); the
+ * variant's selectors outrank both, and the pages keep their own colors.
  */
-.ebook-reader[data-variant='papole'] .ebook-content.ebook-reader__stage {
+.ebook-reader[data-variant='papole'] .ebook-content.ebook-reader__stage,
+.ebook-reader[data-variant='papole']
+  .ebook-content
+  .ebook-reader__content
+  > main {
   background: transparent;
 }
 

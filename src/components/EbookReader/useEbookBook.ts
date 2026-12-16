@@ -14,7 +14,12 @@ import {
   visiblePages,
   type BookSize,
 } from './bookLayout';
-import { EBOOK_CLASS, EBOOK_FORMAT, type EbookPageChange } from './types';
+import {
+  EBOOK_CLASS,
+  EBOOK_FORMAT,
+  ebookClassSelector,
+  type EbookPageChange,
+} from './types';
 import { createManagedPageFlip, type ManagedPageFlip } from './pageFlipLoop';
 
 /** `book` turns pages (page-flip); `scroll` shows them one under the other. */
@@ -24,6 +29,7 @@ export type EbookLayout = 'book' | 'scroll';
 const PAGE_SELECTOR = `:scope > .${EBOOK_FORMAT.PAGE_CLASS}`;
 const BOOK_SELECTOR = `#${EBOOK_FORMAT.BOOK_ID}`;
 const SECTION_SELECTOR = `[${EBOOK_FORMAT.SECTION_ATTRIBUTE}]`;
+const ANSWER_BUTTON_SELECTOR = ebookClassSelector(EBOOK_CLASS.ANSWER_BUTTON);
 
 /** The book is rebuilt only when the page width changes by this much, or the spread changes. */
 const RESIZE_TOLERANCE_PX = 12;
@@ -116,12 +122,12 @@ const sectionsOf = (element: Element): string[] =>
     .filter((section): section is string => !!section);
 
 /**
- * The book's contents: the `#` links of the first `<nav>` (or of the older
- * `.indice` list) that has any.
+ * The book's contents: the `#` links of the first `<nav>` or contents list
+ * (`.index`, `.indice` in older packages) that has any.
  */
 const tocOf = (main: HTMLElement): EbookTocEntry[] => {
   const list = Array.from(
-    main.querySelectorAll(`nav, .${EBOOK_CLASS.OLD_CONTENTS}`)
+    main.querySelectorAll(`nav, ${ebookClassSelector(EBOOK_CLASS.CONTENTS)}`)
   ).find((element) => element.querySelector('a[href^="#"]'));
   if (!list) return [];
   return Array.from(list.querySelectorAll('a[href^="#"]'))
@@ -141,10 +147,16 @@ const parseTemplate = (html: string): BookTemplate => {
     ? Array.from(book.querySelectorAll<HTMLElement>(PAGE_SELECTOR))
     : [];
   pages.forEach((page, index) => page.setAttribute('data-ix', String(index)));
+  // The answers start closed: the English packages leave them open in the
+  // HTML, for the script the upload drops to close them.
   main
-    .querySelectorAll<HTMLElement>(`.${EBOOK_CLASS.ANSWER_BUTTON}`)
+    .querySelectorAll<HTMLElement>(ANSWER_BUTTON_SELECTOR)
     .forEach((button) => {
       button.dataset.ebookLabel = button.textContent ?? '';
+      const answer = button.nextElementSibling as HTMLElement | null;
+      if (answer && button.getAttribute('aria-expanded') !== 'true') {
+        answer.hidden = true;
+      }
     });
   const sections = Array.from(main.querySelectorAll(SECTION_SELECTOR))
     .map(
@@ -266,13 +278,11 @@ export const useEbookBook = ({
       pageIndexRef.current = index;
       setPageIndex(index);
       setSpread(isSpread);
-      bookRef.current?.classList.toggle(
-        EBOOK_CLASS.ON_COVER,
-        isSpread && index === 0
+      EBOOK_CLASS.ON_COVER.forEach((name) =>
+        bookRef.current?.classList.toggle(name, isSpread && index === 0)
       );
-      bookRef.current?.classList.toggle(
-        EBOOK_CLASS.ON_BACK_COVER,
-        isSpread && index === count - 1
+      EBOOK_CLASS.ON_BACK_COVER.forEach((name) =>
+        bookRef.current?.classList.toggle(name, isSpread && index === count - 1)
       );
       showSections(
         visiblePages(index, count, isSpread).flatMap((page) =>
@@ -295,7 +305,7 @@ export const useEbookBook = ({
       const size = availableSize(content, main, !singlePage, minPageHeight);
       book.style.width = `${size.spread ? 2 * size.pageWidth : size.pageWidth}px`;
       book.style.height = `${size.pageHeight}px`;
-      book.classList.add(EBOOK_CLASS.OPEN);
+      book.classList.add(...EBOOK_CLASS.OPEN);
       bookRef.current = book;
       sizeRef.current = size;
       managedRef.current = createManagedPageFlip(
@@ -335,7 +345,7 @@ export const useEbookBook = ({
       const main = template.main.cloneNode(true) as HTMLElement;
       content.replaceChildren(main);
       const book = main.querySelector<HTMLElement>(BOOK_SELECTOR);
-      book?.classList.add(EBOOK_CLASS.SCROLL);
+      book?.classList.add(...EBOOK_CLASS.SCROLL);
       book?.removeAttribute('style');
       const pages = book
         ? Array.from(book.querySelectorAll<HTMLElement>(PAGE_SELECTOR))
@@ -482,7 +492,7 @@ export const useEbookBook = ({
     const onClick = (event: MouseEvent) => {
       const target = event.target as Element | null;
       const answerButton = target?.closest?.<HTMLElement>(
-        `.${EBOOK_CLASS.ANSWER_BUTTON}`
+        ANSWER_BUTTON_SELECTOR
       );
       if (answerButton) {
         event.preventDefault();

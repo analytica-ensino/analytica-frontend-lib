@@ -8,6 +8,7 @@ import {
 import { useThemeStore } from '../../store/themeStore';
 import {
   BOOK,
+  ENGLISH_BOOK,
   GUIDE,
   FakeIntersectionObserver,
   FakeResizeObserver,
@@ -50,10 +51,10 @@ describe('useEbookBook', () => {
       const book = screen
         .getByTestId('ebook-reader-content')
         .querySelector('#book');
-      expect(book).toHaveClass('aberto');
+      expect(book).toHaveClass('opened', 'aberto');
       expect(lastFlip().pages).toHaveLength(7);
       expect(lastFlip().settings.startPage).toBe(0);
-      expect(book).toHaveClass('na-capa');
+      expect(book).toHaveClass('on-cover', 'na-capa');
       expect(screen.getByTestId('ebook-reader-page-label')).toHaveTextContent(
         'Capa'
       );
@@ -101,7 +102,7 @@ describe('useEbookBook', () => {
       ).toBeDisabled();
       expect(
         screen.getByTestId('ebook-reader-content').querySelector('#book')
-      ).toHaveClass('na-contracapa');
+      ).toHaveClass('on-back-cover', 'na-contracapa');
     });
 
     it('reports each section once, the end marker included', () => {
@@ -178,6 +179,19 @@ describe('useEbookBook', () => {
       expect(button).toHaveAttribute('aria-expanded', 'false');
       expect(button).toHaveTextContent('Ver resposta');
       expect(answer).toHaveAttribute('hidden');
+    });
+
+    it('closes the answers of the English packages, which come open, and opens them', () => {
+      render(<EbookReader content={content(ENGLISH_BOOK)} title="Livro" />);
+      const button = screen.getByText('Ver resposta');
+      const answer = screen.getByText('Resposta');
+      expect(answer).toHaveAttribute('hidden');
+
+      fireEvent.click(button);
+
+      expect(button).toHaveAttribute('aria-expanded', 'true');
+      expect(button).toHaveTextContent('Esconder');
+      expect(answer).not.toHaveAttribute('hidden');
     });
 
     it('turns pages with the arrow keys, but not while typing', () => {
@@ -292,7 +306,7 @@ describe('useEbookBook', () => {
         .getByTestId('ebook-reader-content')
         .querySelector('#book');
       expect(flip.destroyed).toBe(true);
-      expect(book).toHaveClass('rolagem');
+      expect(book).toHaveClass('scroll-mode', 'rolagem');
       expect(book).not.toHaveAttribute('style');
       expect(
         screen.queryByRole('button', { name: 'Próxima página' })
@@ -500,6 +514,21 @@ describe('useEbookBook', () => {
       expect(
         screen.getByRole('menuitem', { name: 'Ir para a sala' })
       ).toHaveAttribute('aria-current', 'true');
+    });
+
+    it('lists the links of the contents list of the English packages', () => {
+      render(<EbookReader content={content(ENGLISH_BOOK)} title="Livro" />);
+      initBook();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Sumário' }));
+      const entries = screen.getAllByRole('menuitem');
+      expect(entries.map((entry) => entry.textContent)).toEqual([
+        'A história',
+        'Vamos testar?',
+      ]);
+
+      fireEvent.click(entries[1]);
+      expect(lastFlip().index).toBe(4);
     });
 
     it('has no contents button when the book has no contents', () => {

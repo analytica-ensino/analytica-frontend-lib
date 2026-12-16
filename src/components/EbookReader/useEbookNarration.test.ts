@@ -103,8 +103,9 @@ interface FakeBook {
 const page = (content: HTMLElement, index: number) =>
   content.querySelector<HTMLElement>(`[data-ix="${index}"]`) as HTMLElement;
 
+/** Segments highlighted, with the class names of both package formats. */
 const reading = (content: HTMLElement) =>
-  Array.from(content.querySelectorAll('.lendo')).map((element) =>
+  Array.from(content.querySelectorAll('.reading.lendo')).map((element) =>
     element.getAttribute('data-segment')
   );
 
@@ -313,11 +314,10 @@ describe('useEbookNarration', () => {
 
     tick(24.1);
 
-    expect(
-      rebuilt
-        .querySelector('[data-segment="p3-2"]')
-        ?.classList.contains('lendo')
-    ).toBe(true);
+    expect(rebuilt.querySelector('[data-segment="p3-2"]')).toHaveClass(
+      'reading',
+      'lendo'
+    );
   });
 
   it('stops right away when no page on screen is narrated', async () => {
