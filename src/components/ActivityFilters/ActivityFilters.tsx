@@ -744,6 +744,9 @@ export const ActivityFilters = ({
   );
 };
 
+/** Tallest the filters popover gets when the viewport has room for it (px). */
+const ACTIVITY_FILTERS_POPOVER_MAX_HEIGHT = 720;
+
 export interface ActivityFiltersPopoverProps extends Omit<
   ActivityFiltersProps,
   'variant' | 'onFiltersChange'
@@ -782,6 +785,7 @@ export const ActivityFiltersPopover = ({
   ...activityFiltersProps
 }: ActivityFiltersPopoverProps) => {
   const [open, setOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const appliedFilters = useQuestionFiltersStore(
     (state) => state.appliedFilters
   );
@@ -791,7 +795,7 @@ export const ActivityFiltersPopover = ({
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
+      <DropdownMenuTrigger asChild ref={triggerRef}>
         {/*
           The icon lives in `children` rather than in `iconLeft` because
           `iconLeft` adds an unconditional `mr-2`, which would leave a dangling
@@ -834,8 +838,20 @@ export const ActivityFiltersPopover = ({
           </span>
         </Button>
       </DropdownMenuTrigger>
+      {/*
+        Portaled (position: fixed) and sized by the menu itself from the room
+        left below the trigger. The create-activity page is `overflow-hidden`,
+        so the old absolute menu with a `100vh - 8rem` cap ran past the
+        viewport bottom on short screens (a laptop with the AI assistant open)
+        and was clipped there, leaving the end of the filters and "Filtrar" out
+        of reach. The header above the trigger changes height, which rules out
+        any fixed `max-h` calc.
+      */}
       <DropdownMenuContent
-        className="w-[90vw] max-w-[400px] max-h-[calc(100vh-8rem)] overflow-y-auto p-0"
+        portal
+        triggerRef={triggerRef}
+        maxHeight={ACTIVITY_FILTERS_POPOVER_MAX_HEIGHT}
+        className="w-[90vw] max-w-[400px] p-0"
         align="start"
       >
         <ActivityFilters
