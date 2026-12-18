@@ -152,12 +152,14 @@ describe('aiAssistant', () => {
       enabled: false,
       monthlyQuestionsPerUser: 100,
       activityCreation: false,
+      lessonCreation: false,
     });
     expect(DEFAULT_MODULES.aiAssistantMonthlyTokens).toBeNull();
     expect(mergeModulesConfig().aiAssistant).toEqual({
       enabled: false,
       monthlyQuestionsPerUser: 100,
       activityCreation: false,
+      lessonCreation: false,
     });
   });
 
@@ -168,6 +170,7 @@ describe('aiAssistant', () => {
       enabled: true,
       monthlyQuestionsPerUser: 100,
       activityCreation: false,
+      lessonCreation: false,
     });
   });
 
@@ -180,6 +183,20 @@ describe('aiAssistant', () => {
       enabled: true,
       monthlyQuestionsPerUser: 100,
       activityCreation: true,
+      lessonCreation: false,
+    });
+  });
+
+  it('reads the "Criar aula" assistant from the stored row, apart from "Criar atividade" (AE-3439)', () => {
+    expect(
+      mergeModulesConfig({
+        aiAssistant: { enabled: true, lessonCreation: true },
+      }).aiAssistant
+    ).toEqual({
+      enabled: true,
+      monthlyQuestionsPerUser: 100,
+      activityCreation: false,
+      lessonCreation: true,
     });
   });
 
