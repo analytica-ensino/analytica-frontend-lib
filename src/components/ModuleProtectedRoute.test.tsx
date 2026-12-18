@@ -69,6 +69,7 @@ const createMockModulesReturn = (
   hasPapoleVideos: false,
   hasAiAssistant: false,
   hasAiActivityCreation: false,
+  hasAiLessonCreation: false,
   aiAssistantMonthlyQuestions: 100,
   aiAssistantMonthlyTokens: null,
   hasAiDissertativeCorrection: false,

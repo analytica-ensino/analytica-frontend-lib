@@ -85,6 +85,12 @@ export interface UseModulesReturn {
    * true without `hasAiAssistant`. Off by default.
    */
   hasAiActivityCreation: boolean;
+  /**
+   * Whether the assistant also opens in "Criar aula" (AE-3439). Never true
+   * without `hasAiAssistant`, and apart from `hasAiActivityCreation`. Off by
+   * default.
+   */
+  hasAiLessonCreation: boolean;
   /** Questions each person may ask the assistant a month (default 100). */
   aiAssistantMonthlyQuestions: number;
   /** Tokens the institution may spend a month; null means no cap. */
@@ -239,6 +245,8 @@ export const useModules = (): UseModulesReturn => {
     hasAiAssistant: aiAssistant.enabled === true,
     hasAiActivityCreation:
       aiAssistant.enabled === true && aiAssistant.activityCreation === true,
+    hasAiLessonCreation:
+      aiAssistant.enabled === true && aiAssistant.lessonCreation === true,
     aiAssistantMonthlyQuestions: isPositiveInteger(
       aiAssistant.monthlyQuestionsPerUser
     )

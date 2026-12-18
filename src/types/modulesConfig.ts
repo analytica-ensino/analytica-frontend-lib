@@ -41,6 +41,12 @@ export interface AiAssistantConfig {
    * configuration written before the key still compiles: missing reads as off
    */
   activityCreation?: boolean;
+  /**
+   * Whether the assistant also opens in "Criar aula" (AE-3439). Only counts
+   * with `enabled` and does not depend on `activityCreation`; off by default
+   * (opt-in per profile). Optional for the same reason: missing reads as off
+   */
+  lessonCreation?: boolean;
 }
 
 /**
@@ -127,12 +133,13 @@ export const DEFAULT_AI_ASSISTANT_MONTHLY_QUESTIONS = 100;
 
 /**
  * Default AI assistant configuration - off, with the default question limit
- * and without the "Criar atividade" assistant
+ * and without the "Criar atividade" and "Criar aula" assistants
  */
 export const DEFAULT_AI_ASSISTANT: AiAssistantConfig = {
   enabled: false,
   monthlyQuestionsPerUser: DEFAULT_AI_ASSISTANT_MONTHLY_QUESTIONS,
   activityCreation: false,
+  lessonCreation: false,
 };
 
 /**

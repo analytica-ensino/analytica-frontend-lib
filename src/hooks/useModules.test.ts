@@ -1177,6 +1177,7 @@ describe('useModules', () => {
 
       expect(result.current.hasAiAssistant).toBe(false);
       expect(result.current.hasAiActivityCreation).toBe(false);
+      expect(result.current.hasAiLessonCreation).toBe(false);
       expect(result.current.aiAssistantMonthlyQuestions).toBe(100);
       expect(result.current.aiAssistantMonthlyTokens).toBeNull();
     });
@@ -1219,6 +1220,7 @@ describe('useModules', () => {
             enabled: 'true' as unknown as boolean,
             monthlyQuestionsPerUser: 0,
             activityCreation: true,
+            lessonCreation: true,
           },
           aiAssistantMonthlyTokens: '500000' as unknown as number,
         },
@@ -1229,6 +1231,7 @@ describe('useModules', () => {
 
       expect(result.current.hasAiAssistant).toBe(false);
       expect(result.current.hasAiActivityCreation).toBe(false);
+      expect(result.current.hasAiLessonCreation).toBe(false);
       expect(result.current.aiAssistantMonthlyQuestions).toBe(100);
       expect(result.current.aiAssistantMonthlyTokens).toBeNull();
     });
@@ -1286,6 +1289,44 @@ describe('useModules', () => {
 
       expect(result.current.hasAiAssistant).toBe(true);
       expect(result.current.hasAiActivityCreation).toBe(false);
+      expect(result.current.hasAiLessonCreation).toBe(false);
+    });
+
+    it('opens the "Criar aula" assistant on its own key, apart from "Criar atividade" (AE-3439)', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: {
+          ...defaultModules,
+          aiAssistant: {
+            enabled: true,
+            monthlyQuestionsPerUser: 100,
+            lessonCreation: true,
+          },
+        },
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasAiLessonCreation).toBe(true);
+      expect(result.current.hasAiActivityCreation).toBe(false);
+    });
+
+    it('keeps the "Criar aula" assistant off when the assistant itself is off', () => {
+      mockUseModulesStore.mockReturnValue({
+        modules: {
+          ...defaultModules,
+          aiAssistant: {
+            enabled: false,
+            monthlyQuestionsPerUser: 100,
+            lessonCreation: true,
+          },
+        },
+        loading: false,
+      });
+
+      const { result } = renderHook(() => useModules());
+
+      expect(result.current.hasAiLessonCreation).toBe(false);
     });
   });
 
